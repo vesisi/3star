@@ -27,12 +27,13 @@
 <script id="gameBootstrap">
 (() => {
  'use strict';
- const BUILD='031';
+ const BUILD='031'; // compatible game-data format
+ const ASSET_VERSION='041';
  // ASSET_MANIFEST_BEGIN
  const assets = [
   {
     "path": "css/style.css",
-    "sha256": "sha256-6e4DVQi9n4hxOVFCkRl4bY1ZUcBUgDHxMhyjnEKuf9M="
+    "sha256": "sha256-SkC7LNIaHqmkDKFBN7gDRx5HnptH5NqbSJF2RLsgCvQ="
   },
   {
     "path": "js/sprites.js",
@@ -44,7 +45,7 @@
   },
   {
     "path": "js/game.js",
-    "sha256": "sha256-p6mOUjZGf4HHOZMFJS+CgYQ5aE/gmY5OLO7kpIrjhAg="
+    "sha256": "sha256-a/4ZHOtD2OKpT4PxbU4BgBm4TDchOiqOtPC5gEjATig="
   },
   {
     "path": "js/map.js",
@@ -56,20 +57,20 @@
   },
   {
     "path": "js/ui.js",
-    "sha256": "sha256-ZDzic2AmZNItgmDeQiVHurXystq3kPDeE2jFDRLBraY="
+    "sha256": "sha256-+TaH41hsrg//9NPIg6lsfU0ArUA2pT0s2230k85qJQo="
   }
 ];
  // ASSET_MANIFEST_END
  const refresh=document.getElementById('refreshAssets'),app=document.getElementById('app');
  const token=new URL(location.href).searchParams.get('_refresh');
- const assetURL=path=>{const url=new URL(path,location.href);url.searchParams.set('v',BUILD);if(token)url.searchParams.set('_refresh',token);return url.href;};
+ const assetURL=path=>{const url=new URL(path,location.href);url.searchParams.set('v',ASSET_VERSION);if(token)url.searchParams.set('_refresh',token);return url.href;};
  // No localStorage/sessionStorage/CacheStorage clearing: the fresh URL bypasses old asset cache entries.
  refresh.addEventListener('click',()=>{const next=new URL(location.href);next.searchParams.set('_refresh',String(Date.now()));refresh.disabled=true;location.replace(next.href);});
  const fail=path=>{
   app.removeAttribute('aria-busy');app.textContent='';
   const block=document.createElement('div');block.className='boot-status error';block.setAttribute('role','alert');
   const heading=document.createElement('b');heading.textContent='게임 파일 버전 불일치 또는 다운로드 실패';
-  const msg=document.createElement('div');msg.textContent=path+' · 031 설치 파일과 일치하지 않습니다. 제목 옆 휴지통을 눌러 다시 확인하세요. 계속되면 최신 파일을 GitHub에 덮어쓰세요. 기존 저장은 삭제되지 않습니다.';
+  const msg=document.createElement('div');msg.textContent=path+' · 041 설치 파일과 일치하지 않습니다. 제목 옆 휴지통을 눌러 다시 확인하세요. 계속되면 최신 파일을 GitHub에 덮어쓰세요. 기존 저장은 삭제되지 않습니다.';
   block.append(heading,msg);app.append(block);
  };
  const load=entry=>new Promise((resolve,reject)=>{
