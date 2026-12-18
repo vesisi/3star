@@ -64,7 +64,7 @@ function defense(level){
 {
  const s=fresh(),target=c(s,'hanzhong');target.owner='wei';target.garrison=200;for(const id of ['caocao','xiahou']){const v=h(s,id);for(const x of s.cities)if(x.governor===id)x.governor=null;v.city=target.id;v.troops=20;}target.governor='caocao';
  const b=G.startBattle(s,'siege',target.id);for(const v of b.units.filter(x=>x.side==='enemy'))v.hp=0;
- G.finishBattle(s,'won');assert.equal(target.loyalty,55);assert.equal(h(s,'xiahou').capturedBy,'shu');assert(!h(s,'caocao').alive);assert(G.validSave(s));
+ G.finishBattle(s,'won');assert.equal(target.loyalty,55);assert.equal(h(s,'xiahou').capturedBy,'shu');assert(h(s,'caocao').alive);assert.equal(h(s,'caocao').capturedBy,'shu');assert(G.validSave(s));
 }
 {
  const s=fresh();for(const v of s.heroes){delete v.history;delete v.lastPrisonerAttempt;}delete s.monthReport;delete s.expenses;
