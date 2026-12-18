@@ -28,12 +28,12 @@
 (() => {
  'use strict';
  const BUILD='031'; // compatible game-data format
- const ASSET_VERSION='041';
+ const ASSET_VERSION='044';
  // ASSET_MANIFEST_BEGIN
  const assets = [
   {
     "path": "css/style.css",
-    "sha256": "sha256-SkC7LNIaHqmkDKFBN7gDRx5HnptH5NqbSJF2RLsgCvQ="
+    "sha256": "sha256-1vcAFJueaR5SzQUyS6kjm3VSqxoDNK3NxcXCJG5SUko="
   },
   {
     "path": "js/sprites.js",
@@ -45,7 +45,7 @@
   },
   {
     "path": "js/game.js",
-    "sha256": "sha256-a/4ZHOtD2OKpT4PxbU4BgBm4TDchOiqOtPC5gEjATig="
+    "sha256": "sha256-8Jqt68HcTzaxQObXC6QPFxqH7GyJ6ZI/lf776+e9UYw="
   },
   {
     "path": "js/map.js",
@@ -57,7 +57,7 @@
   },
   {
     "path": "js/ui.js",
-    "sha256": "sha256-+TaH41hsrg//9NPIg6lsfU0ArUA2pT0s2230k85qJQo="
+    "sha256": "sha256-5zcskvrHD7xBVKgg/vbhDW/m8owoy/Sz3mab3mTNb6o="
   }
 ];
  // ASSET_MANIFEST_END
@@ -70,7 +70,7 @@
   app.removeAttribute('aria-busy');app.textContent='';
   const block=document.createElement('div');block.className='boot-status error';block.setAttribute('role','alert');
   const heading=document.createElement('b');heading.textContent='게임 파일 버전 불일치 또는 다운로드 실패';
-  const msg=document.createElement('div');msg.textContent=path+' · 041 설치 파일과 일치하지 않습니다. 제목 옆 휴지통을 눌러 다시 확인하세요. 계속되면 최신 파일을 GitHub에 덮어쓰세요. 기존 저장은 삭제되지 않습니다.';
+  const msg=document.createElement('div');msg.textContent=path+' · 044 설치 파일과 일치하지 않습니다. 제목 옆 휴지통을 눌러 다시 확인하세요. 계속되면 최신 파일을 GitHub에 덮어쓰세요. 기존 저장은 삭제되지 않습니다.';
   block.append(heading,msg);app.append(block);
  };
  const load=entry=>new Promise((resolve,reject)=>{
