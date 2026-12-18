@@ -5,6 +5,7 @@ const $=id=>document.getElementById(id);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Math.round(n).toLocaleString('ko-KR');
 const ic=(slug,extra='')=>'<img class="sprite-icon '+extra+'" src="assets/sprites/'+esc(slug)+'/icon.png" alt="">';
+let endingOpen=false;
 let s=null,tab='map',chosenCity=null,chosenHero=null,chosenFaction='shu',battleSel=null,battleMode='move',locked=false,toastTimer=0,confirmFn=null,boot=false;
 try{const saved=JSON.parse(localStorage.getItem(KEY));if(G.validSave(saved))s=G.normalizeSave(saved);}catch{}
 if(!s){s=G.newGame('shu');boot=true;}
@@ -65,7 +66,7 @@ function dateAt(turn){return (190+Math.floor((turn-1)/12))+'년 '+((turn-1)%12+1
 function relText(id){if(id===s.player)return '아군';if(id==='neutral')return '독립';return ({neutral:'중립',truce:'화친',allied:'동맹',war:'적대'}[G.relation(s,id).type]||'중립');}
 function renderTop(){
  let f=G.faction(s.player), count=G.activeHeroes(s).length, ready=G.activeHeroes(s).filter(h=>G.actionPoints(s,h)).length;
- $('date').innerHTML='<b style="color:'+f.color+'">'+esc(s.lord)+'</b> <span>'+dateAt(s.turn)+'</span>';
+ $('date').innerHTML='<b style="color:'+f.color+'">'+esc(s.lord)+'</b> <span>'+(s.stage>1?s.stage+'단계 · ':'')+dateAt(s.turn)+'</span>';
  $('resourceBar').innerHTML=[['●','금',s.gold],['▨','량',s.food],['▥','목',s.wood],['◆','철',s.iron]].map(([icon,label,v])=>'<div class="resource" title="'+({금:'금화',량:'군량',목:'목재',철:'철'}[label])+'"><span class="r-icon">'+icon+'</span><small>'+label+'</small><b>'+fmt(v)+'</b></div>').join('')+button('♟ '+ready+'/'+count+' · ⚑ '+G.owned(s).length+'/'+s.cities.length,'resources','','hud-more');
  $('nextBtn').disabled=!!s.battle||!!s.defenseQueue?.length||s.status!=='playing'||locked;
  const top=$('topbar')||document.querySelector?.('.topbar');if(top)top.hidden=!!s.battle;const tabs=$('tabs');if(tabs)tabs.hidden=!!s.battle;
@@ -121,7 +122,7 @@ function renderMap(){
  if(own){actions+=button('성 경영','manage',sel.id,'primary')+button('⚔ 사냥','hunt',sel.id,'primary',blocked)+button('⚔ 성 공략','siege-from',sel.id,'danger',blocked)+button('부대 이동','transfer',sel.id,'',blocked)+button('객잔·약방','rest',sel.id)+button('재야 등용','manage-recruit',sel.id);}
  else{actions+=button('⚔ 성 공략','siege',sel.id,'danger',blocked)+button('정찰·등용','mission',sel.id,'primary');if(sel.owner!=='neutral')actions+=button('외교','open-dip',sel.owner);}
  let raid=Object.entries(s.raids||{}).filter(([,v])=>v.to===sel.id).map(([id])=>G.faction(id).name).join(', ');
- let state=s.status==='won'?'<span class="tag goldtag">천하통일</span>':s.status==='lost'?'<span class="tag bad">멸망</span>':'';
+ let state=s.unification&&G.owned(s).length===s.cities.length?button('천하통일','ending','','small ending-tag'):s.status==='lost'?'<span class="tag bad">멸망</span>':'';
  let options=s.cities.map(c=>'<option value="'+c.id+'" '+(sel.id===c.id?'selected':'')+'>'+c.name+' · '+G.faction(c.owner).name+'</option>').join('');
  let legend=D.factions.map(fa=>'<span><i class="dot" style="background:'+fa.color+'"></i>'+fa.name.split(' · ')[0]+'</span>').join('');
  A.innerHTML='<div class="world-layout"><section class="panel world-board"><div class="game-bar"><b>천하 지도</b><span>선택 성 '+esc(sel.name)+' · '+G.owned(s).length+'/'+s.cities.length+'성</span>'+button('전체 현황','city-overview','','small')+'</div><div class="map-scroll"><div class="map-stage"><canvas id="worldCanvas" aria-label="천하 지도"></canvas>'+pins+'</div></div><div class="world-legend">'+legend+'<span class="risk-key">⚠ 침공 · ! 무인 · △ 취약</span></div></section><aside class="command-dock panel"><div class="dock-city"><div class="split"><h2><i class="dot" style="background:'+f.color+'"></i>'+esc(sel.name)+'</h2>'+state+'<span class="tag '+(own?'ok':'')+'">'+relText(sel.owner)+'</span></div>'+(raid?'<div class="raid-alert">⚠ 다음 달 침공 경보 · '+esc(raid)+'</div>':'')+(!raid&&own&&G.cityRisk(s,sel)?'<div class="risk-alert">'+(G.cityRisk(s,sel)==='raid'?'⚠ 침공 중':G.cityRisk(s,sel)==='empty'?'! 주둔 장수 없음':'△ 국경 방어 취약')+'</div>':'')+'<select id="mapCitySelect" aria-label="도시 선택">'+options+'</select><div class="dock-stats"><span>장수 <b>'+cityCount(sel)+'</b></span><span>재야 <b>'+(intel?intel.free.length:'?')+'</b></span><span>병력 <b>'+(intel?fmt(intel.garrison):'?')+'</b></span></div><div class="subtle">'+(intel?'훈련 '+(intel.training??'?')+' · 성벽 '+intel.wall:'미정찰')+'</div></div><div class="dock-actions">'+actions+'</div><div class="dock-links">'+button('성 정보','city-detail',sel.id)+button('장수 명단','city-roster',sel.id)+button('원정 명령','mission',sel.id)+button('포로 '+G.prisoners(s).length,'prisoner-list')+'</div>'+(own?'<div class="subtle" style="grid-column:1/-1;padding:3px 4px">행동 가능 '+ready+'명 · 배정 병력 '+fmt(G.assignedTroops(s,sel.id))+'명</div>':'')+'</aside></div>';
@@ -159,7 +160,7 @@ function renderDiplomacy(){const noActor=!actorId(contextCity()),others=D.factio
  const cards=alive.map(f=>{const r=G.relation(s,f.id),n=s.cities.filter(c=>c.owner===f.id).length,lord=G.leaderOf(s,f.id);return '<div class="dip-card dip-compact"><div class="dip-heading"><b><i class="dot" style="background:'+f.color+'"></i> '+esc(f.name.split(' · ')[0])+' · '+esc(lord?.name||f.lord)+'</b><span class="subtle">'+n+'성</span>'+tag(relText(f.id),r.type==='war'?'bad':r.type==='allied'||r.type==='truce'?'ok':'')+'</div><div class="dip-relation"><span>우호 '+r.value+'/100</span><div class="progress"><i style="width:'+r.value+'%"></i></div>'+(r.until?'<span>'+Math.max(0,r.until-s.turn)+'개월</span>':'')+'</div><div class="dip-actions">'+button('선물 120','dip',f.id+'|gift','',noActor||s.gold<120)+button('화친 100','dip',f.id+'|peace','',noActor||r.value<35||s.gold<100)+button('동맹 200','dip',f.id+'|ally','',noActor||r.value<65||s.gold<200)+button('교역 100','dip',f.id+'|trade','',noActor||!['truce','allied'].includes(r.type)||s.gold<100)+button('선전포고','dip',f.id+'|war','danger',noActor||r.type==='war')+'</div></div>';}).join('');
  A.innerHTML=panel('제후 외교','<div class="dip-actor">'+actorPicker(contextCity(),'외교 담당 장수')+'</div><div class="dip-grid">'+(cards||'<div class="empty">남은 외교 세력이 없습니다.</div>')+'</div>'+(fallen.length?'<details class="info-fold fallen-factions"><summary>멸망 세력 '+fallen.length+'개</summary>'+fallen.map(f=>'<span class="tag">'+esc(f.name)+' · 멸망</span>').join(' ')+'</details>':'')+'<small class="subtle">화친 6개월 · 동맹 12개월 · 선전포고로 협정 해제</small>');
 }
-function showModal(title,body,close=true){MB.innerHTML='<div class="modal-head"><h2>'+title+'</h2>'+(close?button('✕','close','','quiet small'):'')+'</div><div class="modal-body">'+body+'</div>';if(!M.open)M.showModal();}
+function showModal(title,body,close=true){endingOpen=false;MB.innerHTML='<div class="modal-head"><h2>'+title+'</h2>'+(close?button('✕','close','','quiet small'):'')+'</div><div class="modal-body">'+body+'</div>';if(!M.open)M.showModal();}
 function showCityOverview(){
  const rows=s.cities.map(c=>{const info=G.knownIntel(s,c.id);return '<button class="city-overview-line" data-act="inspect-city" data-value="'+c.id+'"><div><b>'+esc(c.name)+'</b><small>'+esc(G.faction(c.owner).name)+'</small></div><span>장수 <b>'+cityCount(c)+'</b></span><span>재야 <b>'+(info?info.free.length:'?')+'</b></span><span>병력 <b>'+(info?fmt(info.garrison):'?')+'</b>'+(info?.training!==undefined?'<small>배정 '+fmt(info.assigned)+' · 훈련 '+info.training+'</small>':'')+'</span>'+tag(c.owner===s.player?'아군':info?G.freshIntel(s,c.id)?'정찰':'오래된 정보':'미정찰',c.owner===s.player?'ok':'')+'</button>';}).join('');
  showModal('전체 성별 장수 현황','<p>소속 장수 수는 공개됩니다. 재야 명단과 충성도는 아군 성 또는 정찰 기록에서 확인합니다.</p>'+worldRoster()+'<div class="city-overview">'+rows+'</div>');
@@ -187,8 +188,19 @@ function runMission(value){
   showModal(result.captured?'관문에 잡힘 · 포로':result.won?title+' 성공':title+' 거절','<p>'+esc(result.msg)+'</p><p class="subtle">시도한 장수의 이번 달 행동력은 소모되었습니다.</p><div class="modal-footer">'+button('도시 정보 보기','inspect-city',cid,'primary')+'</div>');
  },'원정 출발');
 }
-function closeModal(){dispatchDraft=null;transferDraft=null;if(M.open)M.close();confirmFn=null;}
+function closeModal(){endingOpen=false;dispatchDraft=null;transferDraft=null;if(M.open)M.close();confirmFn=null;}
 function confirm(title,msg,fn,positive='확인'){confirmFn=fn;showModal(title,'<p>'+msg+'</p><div class="modal-footer">'+button('취소','close','','')+button(positive,'confirm','','primary')+'</div>');}
+function showEnding(){
+ if(!s.unification||s.battle)return;
+ const u=s.unification,n=s.cities.length;
+ const stage=s.stage;
+ showModal('천하통일 · '+stage+'단계','<section class="ending-screen"><img class="ending-art" src="assets/ending-peace.svg?v=041" alt="평화로운 들판, 소달구지에 누워 웃는 청년"><div class="ending-copy"><h3>태평성대</h3><p>'+dateAt(u.turn)+', <b>'+esc(s.playerName)+'</b> 님이 천하를 통일하였습니다.</p></div><div class="ending-stats"><span>성 <b>'+n+'/'+n+'</b></span><span>승리 <b>'+fmt(u.wins)+'</b></span><span>장수 <b>'+fmt(u.heroes)+'</b></span></div><h4>연대기</h4><div class="ending-log" tabindex="0" aria-label="통일 연대기">'+s.log.filter(l=>l.turn<=u.turn).map(l=>'<div class="ending-entry"><small>'+dateAt(l.turn)+'</small><span>'+esc(l.msg)+'</span></div>').join('')+'</div><div class="ending-actions">'+button('계속 통치','end-continue')+button('다음 단계 시작','end-next','','primary')+'</div></section>',false);
+ endingOpen=true;
+}
+function resetView(){
+ for(const k of Object.keys(actorByCity))delete actorByCity[k];
+ boot=false;locked=false;chosenCity=lastOwnCity=s.location;chosenHero=G.localHeroes(s)[0]?.id;heroFilter='all';heroReadyOnly=false;skillPreview=null;battleSel=null;tab='map';closeModal();save();render();
+}
 function showStart(){showModal('천하의 주인을 선택하십시오','<h1 class="welcome">삼별천하</h1><p>400명의 장수가 등장하는 천하. 소수의 장수로 출발하여 시대별로 재야 인재를 발굴하고 세력을 키우세요.</p><div class="choose-grid">'+D.factions.filter(f=>f.id!=='neutral').map(f=>'<button class="choose '+(chosenFaction===f.id?'selected':'')+'" style="--fc:'+f.color+'" data-act="choose-faction" data-value="'+f.id+'"><strong>'+f.name+'</strong><span>'+f.desc+'</span></button>').join('')+'</div><label class="form-label">나의 군주 이름 (선택)<input id="lordName" placeholder="공란이면 역사 군주 이름 사용" maxlength="18"></label><div class="modal-footer">'+button('새 천하 시작','start','','primary')+'</div>',!boot);}
 function rangeText(r){return r[0]===r[1]?(r[0]===0?'자신':r[0]+'칸'):r.join('–')+'칸';}
 function skillHelp(u){
@@ -265,7 +277,7 @@ function renderBattle(mount=false){
  $('battleHint').textContent=b.outcome?'전투 종료':locked?'적군 행동 중…':battleMode==='move'?'파란 칸: 이동':battleMode==='attack'?'빨간 칸: 공격':skillPreview?'진한 칸: 실제 효과 범위 · 다시 선택 또는 실행':'색 칸: 사거리 · 범위기술은 대상 선택 후 실행';$('battleCount').textContent='아군 '+G.living(b,'ally').length+' · 적군 '+G.living(b,'enemy').length;T.update(battleSel,battleMode,skillPreview);renderTop();
 }
 function selectBattle(id){let b=s.battle,u=b.units.find(v=>v.id===id&&v.hp>0&&v.side==='ally');if(!u||u.done||locked)return;battleSel=id;skillPreview=null;battleMode=u.moved?'attack':'move';renderBattle();}
-function completeIf(){let b=s.battle;if(!b?.outcome)return false;locked=true;save();renderBattle();setTimeout(()=>{if(s.battle!==b)return;let result=G.finishBattle(s,b.outcome);locked=false;T.stop();chosenCity=s.location;tab='map';save();render();showModal(result.won?'전투 승리':'전투 패배','<p style="font-size:18px;color:'+(result.won?'#eecb82':'#efaa98')+'">'+esc(result.msg)+'</p>'+(s.status==='won'?'<h2 class="gold">천하통일 달성!</h2>':'')+'<p>출전 장수는 이번 달 행동 완료 상태입니다. '+(G.readyHeroes(s).length?'남은 장수로 다시 출전하거나 다음 달로 진행하세요.':'다음 달에 행동력이 회복됩니다.')+'</p><div class="modal-footer">'+(s.defenseQueue?.length?button('다음 침공 방어','defense','','primary'):button('천하 지도로','close','','primary'))+'</div>');},700);return true;}
+function completeIf(){let b=s.battle;if(!b?.outcome)return false;locked=true;save();renderBattle();setTimeout(()=>{if(s.battle!==b)return;let result=G.finishBattle(s,b.outcome);locked=false;T.stop();chosenCity=s.location;tab='map';save();render();if(s.status==='won'&&s.unification&&!s.unification.continued){showEnding();return;}showModal(result.won?'전투 승리':'전투 패배','<p style="font-size:18px;color:'+(result.won?'#eecb82':'#efaa98')+'">'+esc(result.msg)+'</p>'+(s.status==='won'?'<h2 class="gold">천하통일 달성!</h2>':'')+'<p>출전 장수는 이번 달 행동 완료 상태입니다. '+(G.readyHeroes(s).length?'남은 장수로 다시 출전하거나 다음 달로 진행하세요.':'다음 달에 행동력이 회복됩니다.')+'</p><div class="modal-footer">'+(s.defenseQueue?.length?button('다음 침공 방어','defense','','primary'):button('천하 지도로','close','','primary'))+'</div>');},700);return true;}
 function finishAllyAction(delay=0){
  const b=s.battle;if(!b)return;skillPreview=null;
  if(completeIf())return;
@@ -301,10 +313,13 @@ async function enemyTurn(resume=false,delay=0){let b=s.battle;if(!b||locked||b.o
  if(s.battle!==b)return;
  if(b.outcome){completeIf();return;}b.turn++;G.checkBattle(b);if(b.outcome){completeIf();return;}b.phase='player';G.endSide(b,'enemy');G.beginSide(b,'ally');battleSel=G.readyAllies(b)[0]?.id;battleMode='move';locked=false;G.addCombat(b,b.turn+'턴 · 아군 행동');save();renderBattle();if(!G.readyAllies(b).length)enemyTurn();
 }
-function resumeBattle(){if(!s.battle&&s.defenseQueue?.length){showDefense();return;}if(s.battle?.outcome)completeIf();else if(s.battle?.phase==='enemy')enemyTurn(true);else if(s.battle&&!G.readyAllies(s.battle).length)enemyTurn();}
+function resumeBattle(){if(!s.battle&&s.status==='won'&&s.unification){showEnding();return;}if(!s.battle&&s.defenseQueue?.length){showDefense();return;}if(s.battle?.outcome)completeIf();else if(s.battle?.phase==='enemy')enemyTurn(true);else if(s.battle&&!G.readyAllies(s.battle).length)enemyTurn();}
 function download(){let blob=new Blob([JSON.stringify(s,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='3star_save_'+s.turn+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function handle(act,v){if(locked&&!['help','settings','save','close','export','menu','battle-detail','battle-log','fullscreen'].includes(act))return;
  switch(act){
+ case 'ending':if(!s.battle)showEnding();break;
+ case 'end-continue':G.continueRule(s);closeModal();save();render();break;
+ case 'end-next':s=G.nextStage(s);resetView();toast(s.stage+'단계가 시작되었습니다.');break;
  case 'select-city':chosenCity=v;renderMap();break;
  case 'resources':showResources();break;
  case 'finance':showBudget();break;
@@ -327,7 +342,7 @@ function handle(act,v){if(locked&&!['help','settings','save','close','export','m
  case 'mission-attempt':runMission(v);break;
  case 'ransom':confirm('포로 구출',G.hero(s,v).name+'의 몸값으로 금화 300을 지불하시겠습니까?',()=>stateChange(()=>G.ransom(s,v),'포로 구출 완료'),'구출');break;
  case 'release':confirm('포로 석방',esc(G.hero(s,v).name)+'을(를) 기존 세력으로 돌려보내시겠습니까? 멸망한 세력은 재야로 전환됩니다.',()=>{stateChange(()=>G.releasePrisoner(s,v),'포로 석방 완료');showModal('포로 현황',prisonersHtml());},'석방');break;
- case 'prisoner-recruit':{const h=G.hero(s,v),actor=G.prisonerActor(s,h);if(!actor||h.lastPrisonerAttempt===s.turn)throw Error('이번 달 등용할 수 없습니다.');const chance=G.prisonerChance(actor,h);confirm('포로 등용',esc(actor.name)+' → '+esc(h.name)+' · 성공률 '+chance+'%<p>실패해도 금화 100과 담당 장수 행동력 1을 소모합니다. 포로당 월 1회만 가능합니다.</p>',()=>{let result;stateChange(()=>{result=G.recruitPrisoner(s,v,actor.id);});showModal(result.won?'등용 성공':'등용 거절','<p>'+esc(result.msg)+'</p>'+button('포로 목록','prisoner-list','','primary full'));},'등용 시도');break;}
+ case 'prisoner-recruit':{const h=G.hero(s,v),actor=G.prisonerActor(s,h);if(!actor||h.lastPrisonerAttempt===s.turn)throw Error('이번 달 등용할 수 없습니다.');const chance=G.prisonerChance(actor,h);confirm('포로 등용',esc(actor.name)+' → '+esc(h.name)+' · 성공률 '+chance+'%<p>실패해도 금화 100과 담당 장수 행동력 1을 소모합니다. 포로당 월 1회만 가능합니다.</p>',()=>{let result;stateChange(()=>{result=G.recruitPrisoner(s,v,actor.id);});showModal(result.won?'등용 성공':result.died?'등용 실패 · 사망':'등용 거절','<p>'+esc(result.msg)+'</p>'+button('포로 목록','prisoner-list','','primary full'));},'등용 시도');break;}
  case 'prisoner-purge':confirm('포로 숙청',esc(G.hero(s,v).name)+'을(를) 숙청하시겠습니까? 영구 사망하며 복구할 수 없고, 기존 세력과의 관계에도 영향을 줍니다.',()=>{stateChange(()=>G.purgePrisoner(s,v),'숙청 완료');showModal('포로 현황',prisonersHtml());},'숙청');break;
  case 'reward':stateChange(()=>G.rewardItem(s,v,$('rewardItem').value),'상품 포상 완료');break;
  case 'open-map':tab='map';render();break;
@@ -372,6 +387,7 @@ function handle(act,v){if(locked&&!['help','settings','save','close','export','m
  case 'class':stateChange(()=>G.changeClass(s,v,$('classSelect').value),'병종 전직 완료');break;
  case 'dip':{let [id,cmd]=v.split('|'),actor=selectedActor(contextCity());if(cmd==='war')confirm('선전포고',G.faction(id).name+'과(와)의 협정을 해제하고 적대 관계로 전환하시겠습니까?',()=>stateChange(()=>G.diplomacy(s,id,cmd,actor),'선전포고 완료'),'선전포고');else stateChange(()=>G.diplomacy(s,id,cmd,actor),'외교 명령 완료');break;}
  case 'next':{if(s.defenseQueue?.length){showDefense();break;}const before=new Map(s.heroes.map(h=>[h.id,{faction:h.faction,capturedBy:h.capturedBy,appeared:h.appeared,city:h.city,ownCity:G.city(s,h.city)?.owner===s.player}]));stateChange(()=>G.nextTurn(s),'다음 달이 시작되었습니다.');
+ if(s.status==='won'&&s.unification){showEnding();break;}
  if(s.defenseQueue?.length){showDefense();break;}const changed=s.heroes.flatMap(h=>{const old=before.get(h.id);if(old.faction==='free'&&h.faction===s.player)return [h.name+' · 아군 합류 ('+h.lastAction+')'];if(!old.appeared&&h.appeared&&old.ownCity)return [G.city(s,h.city).name+' · '+(h.discovered?'재야 '+h.name+' 등장':'새로운 인재 소문')];if(h.capturedBy===s.player&&!old.capturedBy)return [h.name+' · 적 사절 관문 포획'];if(old.faction===s.player&&h.faction!==s.player&&h.faction!=='free')return [h.name+' · '+G.faction(h.faction).name+'으로 귀순'];if(old.faction==='free'&&old.ownCity&&h.faction!==s.player&&h.faction!=='free')return [h.name+' · '+G.faction(h.faction).name+'에 등용됨'];return [];});
  for(const [id,raid] of Object.entries(s.raids||{}))if(raid.turn===s.turn+1)changed.push('⚠ '+G.faction(id).name+' · 다음 달 '+G.city(s,raid.to).name+' 침공 경보');
  if(changed.length)showModal('이번 달 소식',changed.map(v=>'<div class="log-line">'+esc(v)+'</div>').join('')+'<div class="modal-footer">'+button('월간 재정','finance','','small')+button('확인','close','','primary')+'</div>');break;}
@@ -404,7 +420,7 @@ function handle(act,v){if(locked&&!['help','settings','save','close','export','m
  document.addEventListener('click',e=>{let t=e.target.closest('[data-tab],[data-act]');if(!t||t.disabled)return;try{if(t.dataset.tab){if(s.battle)return;tab=t.dataset.tab;render();}else handle(t.dataset.act,t.dataset.value||'');}catch(err){toast(err.message||'명령을 실행할 수 없습니다.',true);}});
  document.addEventListener('change',e=>{try{if(dispatchDraft&&['dispatchOrigin','dispatchTarget','dispatchDifficulty'].includes(e.target.id)){const d=dispatchDraft;if(e.target.id==='dispatchOrigin'){d.from=e.target.value;d.ids.clear();}else if(e.target.id==='dispatchTarget'){d.to=e.target.value;d.ids.clear();}else d.difficulty=Number(e.target.value);showDispatch();}if(e.target.id==='transferDestination'&&transferDraft){transferDraft.to=e.target.value;showTransfer();}if(e.target.id==='missionActor'){showMission(missionCity,e.target.value);}if(e.target.dataset.actorCity){actorByCity[e.target.dataset.actorCity]=e.target.value;render();}if(e.target.id==='recruitSort'){recruitSort=e.target.value;renderCity();}if(e.target.id==='heroFilter'){heroFilter=e.target.value;renderHeroes();}if(e.target.id==='heroSort'&&['war','intel','charm','loyalty','level'].includes(e.target.value)){heroSort=e.target.value;renderHeroes();}if(e.target.id==='mapCitySelect'){chosenCity=e.target.value;renderMap();}if(e.target.id==='citySelect'){chosenCity=e.target.value;renderCity();}if(e.target.dataset.equip){stateChange(()=>G.equip(s,chosenHero,e.target.dataset.equip,e.target.value),'장비 변경 완료');}}catch(err){toast(err.message,true);render();}});
  $('importFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{if(f.size>3000000)throw Error('백업 파일이 너무 큽니다.');let data=JSON.parse(await f.text());if(!G.validSave(data))throw Error('이 게임의 올바른 백업 파일이 아닙니다.');confirm('저장 데이터 불러오기','현재 진행을 불러온 저장 데이터로 교체하시겠습니까?',()=>{s=G.normalizeSave(data);for(const k of Object.keys(actorByCity))delete actorByCity[k];boot=false;chosenCity=lastOwnCity=s.location;chosenHero=G.localHeroes(s)[0]?.id;battleSel=null;skillPreview=null;heroFilter='all';heroReadyOnly=false;locked=false;save();render();resumeBattle();toast('백업을 불러왔습니다.');},'불러오기');}catch(err){toast(err.message,true);}});
- M.addEventListener('cancel',e=>{if(boot)e.preventDefault();else {dispatchDraft=null;transferDraft=null;confirmFn=null;}});
+ M.addEventListener('cancel',e=>{if(boot||endingOpen)e.preventDefault();else {dispatchDraft=null;transferDraft=null;confirmFn=null;}});
  render();if(boot)showStart();else{save();resumeBattle();}
  window.GameUIBuild='031';
 })();
