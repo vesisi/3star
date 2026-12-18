@@ -7,7 +7,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
 <link rel="shortcut icon" href="favicon.ico">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<meta name="game-build" content="029">
+<meta name="game-build" content="031">
 </head>
 <body>
 <header class="topbar game-hud" id="topbar">
@@ -27,12 +27,12 @@
 <script id="gameBootstrap">
 (() => {
  'use strict';
- const BUILD='029';
+ const BUILD='031';
  // ASSET_MANIFEST_BEGIN
  const assets = [
   {
     "path": "css/style.css",
-    "sha256": "sha256-NEl4+qHTdJyiRaB479mMWUSi/N864dWkb3f7lcTpP7I="
+    "sha256": "sha256-6e4DVQi9n4hxOVFCkRl4bY1ZUcBUgDHxMhyjnEKuf9M="
   },
   {
     "path": "js/sprites.js",
@@ -40,11 +40,11 @@
   },
   {
     "path": "js/data.js",
-    "sha256": "sha256-pMUn2nqJf3YwOAimJYNR4zI+eV+x3S8JoZNGQCorvCU="
+    "sha256": "sha256-MfSs2F+C7YA0TjMBS7z/PmQcO+SkMz9X33rSa64p9wY="
   },
   {
     "path": "js/game.js",
-    "sha256": "sha256-gac0R+uFidMJFOxwmnDhpB8pzymJ5xIv14OzTui2kGM="
+    "sha256": "sha256-p6mOUjZGf4HHOZMFJS+CgYQ5aE/gmY5OLO7kpIrjhAg="
   },
   {
     "path": "js/map.js",
@@ -52,11 +52,11 @@
   },
   {
     "path": "js/battle.js",
-    "sha256": "sha256-fEIXL5oVg2Twmfv6OkV5j+m1QqQTX4iL4eKfLeQFs+g="
+    "sha256": "sha256-AnmnEFRF45LKosKhxzjIu0fk46VQOonlaf9s7XYHMcI="
   },
   {
     "path": "js/ui.js",
-    "sha256": "sha256-PFoy5+IGjoxrTmLyU053mSbND28VC+QkvcWVaBGg8K8="
+    "sha256": "sha256-ZDzic2AmZNItgmDeQiVHurXystq3kPDeE2jFDRLBraY="
   }
 ];
  // ASSET_MANIFEST_END
@@ -69,7 +69,7 @@
   app.removeAttribute('aria-busy');app.textContent='';
   const block=document.createElement('div');block.className='boot-status error';block.setAttribute('role','alert');
   const heading=document.createElement('b');heading.textContent='게임 파일 버전 불일치 또는 다운로드 실패';
-  const msg=document.createElement('div');msg.textContent=path+' · 029 설치 파일과 일치하지 않습니다. 제목 옆 휴지통을 눌러 다시 확인하세요. 계속되면 최신 파일을 GitHub에 덮어쓰세요. 기존 저장은 삭제되지 않습니다.';
+  const msg=document.createElement('div');msg.textContent=path+' · 031 설치 파일과 일치하지 않습니다. 제목 옆 휴지통을 눌러 다시 확인하세요. 계속되면 최신 파일을 GitHub에 덮어쓰세요. 기존 저장은 삭제되지 않습니다.';
   block.append(heading,msg);app.append(block);
  };
  const load=entry=>new Promise((resolve,reject)=>{
