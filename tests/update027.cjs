@@ -9,7 +9,7 @@ for(const entry of assets){
  assert.equal(entry.sha256,digest,entry.path+' manifest mismatch; update index.html when editing any asset');
 }
 assert.match(html,/id="refreshAssets"[^>]+저장 유지/);
-assert.match(boot,/const BUILD='029'/);
+assert.match(boot,/const BUILD='031'/);
 assert.doesNotMatch(boot,/localStorage\.(clear|removeItem|setItem)|sessionStorage\.(clear|removeItem|setItem)|caches\.delete/);
 
 global.window=global;require('../js/sprites.js');require('../js/data.js');require('../js/game.js');
@@ -47,12 +47,12 @@ async function loadBoot(failPath='',badMarker='',url='https://example.test/3star
  let stored='preserved-save';
  const document={getElementById:id=>id==='app'?app:refresh,createElement:element,head:{append(el){
   const u=new URL(el.src||el.href),entry=assets.find(a=>u.pathname.endsWith(a.path));
-  assert(entry);assert.equal(u.searchParams.get('v'),'029');assert.equal(el.integrity,entry.sha256);assert.equal(el.crossOrigin,'anonymous');
+  assert(entry);assert.equal(u.searchParams.get('v'),'031');assert.equal(el.integrity,entry.sha256);assert.equal(el.crossOrigin,'anonymous');
   if(url.includes('_refresh=123'))assert.equal(u.searchParams.get('_refresh'),'123');
   loaded.push(entry.path);
   Promise.resolve().then(()=>{
    if(entry.path===failPath){el.onerror();return;}
-   const marker=entry.path===badMarker?'020':'029';
+   const marker=entry.path===badMarker?'020':'031';
    if(entry.path==='js/data.js')ctx.DB={build:marker};
    if(entry.path==='js/game.js')ctx.Game={build:marker,assertRelationData:()=>true};
    if(entry.path==='js/battle.js')ctx.Tactics={build:marker};
