@@ -1,0 +1,86 @@
+// Optional browser integration tests. Run with Playwright installed and a local Chromium.
+// Serves this directory on an ephemeral port; nothing is published externally.
+const assert=require('node:assert/strict');
+const http=require('node:http');
+const path=require('node:path');
+const fs=require('node:fs');
+const {chromium}=require('playwright');
+const root=path.resolve(__dirname,'..');
+const key='3star_001_save_v1';
+const ext={'.html':'text/html','.js':'application/javascript','.css':'text/css','.png':'image/png','.ico':'image/x-icon'};
+const server=http.createServer((req,res)=>{
+ const file=path.resolve(root,'.'+new URL(req.url,'http://localhost').pathname);
+ const target=file===root?path.join(root,'index.html'):file;
+ if(!target.startsWith(root+path.sep)||!fs.existsSync(target)||!fs.statSync(target).isFile()){res.writeHead(404).end();return;}
+ res.setHeader('Content-Type',ext[path.extname(target)]||'application/octet-stream');
+ fs.createReadStream(target).pipe(res);
+});
+(async()=>{
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const url='http://127.0.0.1:'+server.address().port;
+ let browser;
+ try{
+  browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
+  const page=await browser.newPage({viewport:{width:1280,height:900}});const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  const state=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+  const write=async s=>{await page.evaluate(([k,s])=>localStorage.setItem(k,JSON.stringify(s)),[key,s]);await page.reload();};
+  const click=async(act,v)=>page.locator('[data-act="'+act+'"]'+(v!==undefined?'[data-value="'+v+'"]':'')).first().click();
+  await page.goto(url);await click('start');
+  await click('help');
+  assert.equal(await page.locator('.help-class').count(),9);
+  assert.match(await page.locator('#modalBody').innerText(),/적군 턴을 자동 진행/);
+  assert.match(await page.locator('#modalBody').innerText(),/궁병/);
+  await page.getByRole('button',{name:'알겠습니다'}).click();
+  for(const icon of ['favicon.ico','favicon.png','apple-touch-icon.png'])assert.equal((await page.request.get(url+'/'+icon)).status(),200);
+  await click('hunt');await click('start-hunt','1');
+  const initial=await state();const n=initial.battle.units.filter(u=>u.side==='ally'&&u.hp>0).length;
+  for(let i=0;i<n;i++)await click('wait');
+  await page.waitForFunction(k=>{const b=JSON.parse(localStorage.getItem(k)).battle;return b?.phase==='enemy'||b?.turn===2;},key);
+  await page.waitForFunction(k=>{const b=JSON.parse(localStorage.getItem(k)).battle;return b?.phase==='player'&&b.turn===2;},key);
+  let b=(await state()).battle;assert(b.units.filter(u=>u.side==='ally'&&u.hp>0).every(u=>!u.done&&!u.moved));
+  // Old 001 save where all allies waited but the enemy button was not clicked.
+  let s=await state();s.battle.units.filter(u=>u.side==='ally').forEach(u=>u.done=true);await write(s);
+  await page.waitForFunction(k=>{const b=JSON.parse(localStorage.getItem(k)).battle;return b?.phase==='player'&&b.turn===3;},key);
+  // Last ally uses ordinary attack; other enemies remain, so the enemy turn starts.
+  s=await state();b=s.battle;b.cells.fill('grass');
+  const allies=b.units.filter(u=>u.side==='ally'),enemies=b.units.filter(u=>u.side==='enemy');
+  allies.forEach((u,i)=>{u.hp=u.maxHp;u.x=1;u.y=i;u.done=i!==0;u.moved=false;});
+  allies[0].range=[1,1];allies[0].atk=1000;
+  enemies.forEach((u,i)=>{u.hp=u.maxHp;u.x=i===0?2:10;u.y=i;u.done=false;});
+  await write(s);
+  await click('battle-mode','attack');
+  const hit=async(x,y)=>{let rect=await page.locator('#battleCanvas').boundingBox();await page.mouse.click(rect.x+(x+.5)*rect.width/12,rect.y+(y+.5)*rect.height/9);};
+  await hit(2,0);
+  await page.waitForFunction(k=>{const b=JSON.parse(localStorage.getItem(k)).battle;return b?.phase==='enemy'||b?.turn===4;},key);
+  await page.waitForFunction(k=>{const b=JSON.parse(localStorage.getItem(k)).battle;return b?.phase==='player'&&b.turn===4;},key);
+  // Victory must take precedence over starting another enemy turn; monthly action points prevent repeat hunts.
+  s=await state();b=s.battle;b.cells.fill('grass');
+  b.units.filter(u=>u.side==='ally').forEach((u,i)=>{u.hp=u.maxHp;u.x=1;u.y=i;u.done=i!==0;u.moved=false;});
+  const a=b.units.find(u=>u.side==='ally');a.range=[1,1];a.atk=1000;
+  const living=b.units.filter(u=>u.side==='enemy'&&u.hp>0);living.forEach((u,i)=>{u.hp=i===0?1:0;u.x=2;u.y=0;});
+  await write(s);await click('battle-mode','attack');await hit(2,0);
+  await page.getByRole('button',{name:'천하 지도로'}).waitFor();
+  assert.equal((await state()).hunts,1);
+  await page.getByRole('button',{name:'천하 지도로'}).click();
+  assert(await page.locator('[data-act="hunt"]').isDisabled());
+  assert.match(await page.locator('#app').innerText(),/행동력 0\/1/);
+  await click('manage','chengdu');
+  await page.locator('[data-actor-city="chengdu"]').selectOption('mifang');
+  assert.match(await page.locator('[data-act="recruit"][data-value="liufeng"]').innerText(),/%/);
+  await click('recruit','liufeng');
+  assert.match(await page.locator('#modalBody').innerText(),/등용 성공률/);
+  await click('confirm');
+  assert.match(await page.locator('#modalBody').innerText(),/YES · 등용 성공|NO · 등용 거절/);
+  await page.getByRole('button',{name:'확인',exact:true}).click();
+  assert.equal((await state()).heroes.find(h=>h.id==='mifang').lastActTurn,(await state()).turn);
+  await click('next');
+  await click('open-map');
+  assert(!(await page.locator('[data-act="hunt"]').isDisabled()));
+  // Mobile guide remains readable and fits horizontally.
+  await page.setViewportSize({width:390,height:844});await click('help');
+  assert(await page.locator('#modalBody').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  assert.deepEqual(errors,[]);
+  console.log('Browser tests passed: favicon, help, automatic wait/attack, old saves, monthly actions, recruitment, mobile guide');
+ }finally{if(browser)await browser.close();server.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
