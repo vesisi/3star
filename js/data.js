@@ -446,5 +446,48 @@ const monsters = {
  orcrider:['오크 기병','orc-rider',6,1,91,24,5],greatbone:['해골 대검병','greatsword-skeleton',3,1,100,25,6],
  armorc:['중갑 오크','armored-orc',3,1,114,23,10]
 };
-return {factions,cities,roads,classes,people,legacyPeopleCount,items,monsters};
+// 022: gameplay relationships and original skill designs. Names are stable roster lookups.
+const familyNames=[
+ ['관우','관평','관흥'],['장비','장포'],['유비','유선','유봉'],['조조','조비','조창','조식'],
+ ['손견','손책','손권'],['사마의','사마사','사마소'],['마등','마초','마휴','마철'],['하후돈','하후무']
+];
+const oathNames=[['유비','관우','장비']];
+const recommendationNames=[['서서','방통'],['방통','제갈량'],['제갈량','마량'],['주유','노숙'],['노숙','육손'],['순욱','곽가'],['곽가','진군']];
+const idOf=name=>people.find(h=>h.name===name)?.id;
+const families=familyNames.map(g=>g.map(idOf).filter(Boolean));
+const oaths=oathNames.map(g=>g.map(idOf).filter(Boolean));
+const recommendations=recommendationNames.map(g=>g.map(idOf)).filter(g=>g.every(Boolean));
+const ultimate=(name,kind,range,target,cost,area,desc)=>({name,kind,range,target,cost,area,desc});
+const specialsByName={
+ '관우':ultimate('청룡참','blast',[1,2],'enemy',15,1,'대상 주변 범위 참격'),
+ '장비':ultimate('호통','stun',[1,2],'enemy',15,1,'범위 피해와 다음 행동 제한'),
+ '조운':ultimate('백룡돌격','strike',[1,2],'enemy',16,0,'강력한 단일 관통 공격'),
+ '여포':ultimate('천하무쌍','blast',[1,2],'enemy',18,2,'넓은 범위 강타'),
+ '제갈량':ultimate('팔진도','slow',[1,4],'enemy',20,2,'범위 피해와 다음 이동력 감소'),
+ '방통':ultimate('연환화계','blast',[1,4],'enemy',19,2,'넓은 범위 화계'),
+ '조조':ultimate('패왕의 지략','buff',[0,3],'ally',18,2,'아군 공격·방어 강화'),
+ '유비':ultimate('인덕','heal',[0,3],'ally',16,1,'아군 HP·MP 회복'),
+ '화타':ultimate('신의','heal',[0,4],'ally',20,2,'넓은 범위 HP·MP 회복'),
+ '사마의':ultimate('귀모','weaken',[1,4],'enemy',19,1,'범위 피해와 방어력 감소'),
+ '주유':ultimate('적벽화계','blast',[1,4],'enemy',19,2,'넓은 범위 화염 공격'),
+ '손권':ultimate('강동의 결의','buff',[0,3],'ally',16,1,'아군 공격·방어 강화'),
+ '마초':ultimate('서량질풍','strike',[1,2],'enemy',15,0,'강력한 관통 공격'),
+ '황충':ultimate('백발백중','strike',[2,5],'enemy',17,0,'원거리 관통 공격'),
+ '장료':ultimate('합비의 위세','stun',[1,2],'enemy',16,1,'범위 피해와 행동 제한'),
+ '육손':ultimate('이릉화계','blast',[1,4],'enemy',19,1,'범위 화계')
+};
+const classUltimates={
+ soldier:ultimate('전열의 결의','buff',[0,2],'ally',14,1,'주변 아군 강화'),
+ sword:ultimate('질풍참','strike',[1,2],'enemy',15,0,'강한 단일 참격'),
+ axe:ultimate('맹렬한 회전격','blast',[1,1],'enemy',16,1,'범위 강타'),
+ archer:ultimate('폭풍 사격','strike',[2,5],'enemy',16,0,'원거리 관통 공격'),
+ cavalry:ultimate('맹장 돌파','strike',[1,2],'enemy',15,0,'강한 단일 관통 공격'),
+ heavy:ultimate('철벽진','buff',[0,2],'ally',14,1,'아군 공격·방어 강화'),
+ spear:ultimate('파진창','blast',[1,3],'enemy',16,1,'범위 공격'),
+ mage:ultimate('대화계','blast',[1,4],'enemy',18,1,'범위 마법 피해'),
+ healer:ultimate('구원의 빛','heal',[0,3],'ally',18,1,'범위 HP·MP 회복')
+};
+const specials=Object.fromEntries(Object.entries(specialsByName).filter(([n])=>idOf(n)).map(([n,v])=>[idOf(n),v]));
+// Preserve 020's roster and historical-era schedule; relationship events only operate on appeared officers.
+return {build:'027',factions,cities,roads,classes,people,legacyPeopleCount,items,monsters,families,oaths,recommendations,specials,classUltimates};
 })();

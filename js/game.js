@@ -1,5 +1,15 @@
 window.Game = (() => {
 const D=window.DB;
+// Fail before changing a save if data from a different deployment is loaded.
+const DATA_ERROR='게임 데이터 버전이 맞지 않습니다. 제목 옆 휴지통(최신 파일 갱신)을 누르거나 배포 파일을 확인하세요.';
+function assertRelationData(){
+ const obj=x=>!!x&&typeof x==='object'&&!Array.isArray(x),groups=(x,n,exact=false)=>Array.isArray(x)&&x.every(g=>Array.isArray(g)&&(exact?g.length===n:g.length>=n)&&g.every(id=>typeof id==='string'));
+ if(!D||D.build!=='027'||!groups(D.families,2)||!groups(D.oaths,2)||!groups(D.recommendations,2,true)||!obj(D.specials)||!obj(D.classUltimates)||!obj(D.classes)||!Array.isArray(D.people))throw Error(DATA_ERROR);
+ const skill=x=>obj(x)&&typeof x.name==='string'&&typeof x.kind==='string'&&Array.isArray(x.range)&&x.range.length===2&&Number.isFinite(x.cost);
+ if(!Object.keys(D.classes).every(k=>skill(D.classUltimates[k]))||!Object.values(D.specials).every(skill))throw Error(DATA_ERROR);
+ return true;
+}
+assertRelationData();
 const clone=x=>JSON.parse(JSON.stringify(x));
 const rand=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -75,6 +85,7 @@ function actionParty(s){
 }
 const makeHero=h=>({...h,appeared:h.faction!=='free'||h.arrival===1,discovered:h.faction!=='free'||h.arrival===1,city:h.city||faction(h.faction).home,level:1,xp:0,loyalty:h.faction==='free'?50:h.name===faction(h.faction)?.lord?100:55+Array.from(h.id).reduce((n,c)=>n+c.charCodeAt(0),0)%36,alive:true,capturedBy:null,troops:0,injured:0,lastActTurn:0,lastAction:'',equip:{weapon:null,armor:null,horse:null,relic:null}});
 function normalizeSave(s){
+ assertRelationData();
  s.intel??={};s.raids??={};s.defenseQueue??=[];s.supportCities??=[];s.leaders??={};s.story??={};
  // 017/earlier: preserve all existing officers, cities, progress, and battle.
  // Only the new unaffiliated officers are appended; never reset existing officers.
@@ -102,6 +113,7 @@ const log=(s,msg)=>{s.log.unshift({turn:s.turn,msg});s.log=s.log.slice(0,80)};
 const doItem=id=>byId(D.items,id);
 const giveItem=(s,id,n=1)=>s.inventory[id]=(s.inventory[id]||0)+n;
 function newGame(player='shu',name=''){
+ assertRelationData();
  const f=faction(player);if(!f||player==='neutral')throw Error('세력을 선택하세요.');
  const cities=D.cities.map(c=>({...c,pop:c.grade*2500+4500,food:0,garrison:70+c.grade*35,training:40,farm:c.grade,trade:c.grade,wall:c.grade,barracks:1,loyalty:78,governor:null,autoOrder:'none'}));
  const heroes=D.people.map(makeHero);
@@ -127,6 +139,7 @@ const oathGroup=(a,b)=>D.oaths.some(g=>g.includes(a)&&g.includes(b));
 function related(s,h){return s.heroes.filter(v=>v.id!==h.id&&(kinGroup(h.id,v.id)||oathGroup(h.id,v.id)||D.recommendations.some(([a,b])=>a===h.id&&b===v.id))).map(v=>({id:v.id,name:v.name,kind:kinGroup(h.id,v.id)?'가족':oathGroup(h.id,v.id)?'의형제':'추천 인재',faction:v.faction,appeared:v.appeared,alive:v.alive}));}
 function joinFamily(s,parent,h){if(!available(parent)||!available(h)||h.faction!=='free'||!h.appeared||city(s,parent.city)?.owner!==parent.faction||parent.faction==='free'||parent.faction==='neutral')return false;h.faction=parent.faction;h.city=parent.city;h.troops=0;h.discovered=true;h.loyalty=95;spendAction(s,h,'가족 합류');log(s,'가족 합류: '+h.name+'이(가) '+parent.name+'의 '+city(s,parent.city).name+'에 자동 등용되었습니다.');return true;}
 function processRelations(s){
+ assertRelationData();
  for(const [parentId,...children] of D.families){const parent=hero(s,parentId);if(available(parent)&&parent.faction!=='free')for(const id of children)joinFamily(s,parent,hero(s,id));}
  // The Sun brothers can reunite even if their father is not serving.
  for(const [a,b] of [['손권','손책'],['손책','손권']]){const x=s.heroes.find(h=>h.name===a),y=s.heroes.find(h=>h.name===b);if(x&&y)joinFamily(s,x,y);}
@@ -191,6 +204,7 @@ function ransom(s,id){const h=hero(s,id);if(!h?.alive||h.faction!==s.player||!h.
 function releasePrisoner(s,id){const h=hero(s,id);if(!h?.alive||h.capturedBy!==s.player)throw Error('억류 중인 포로가 없습니다.');returnPrisoner(s,h);log(s,h.name+'을(를) 석방했습니다.');}
 function missionActor(s,cid,hid){if(!hid)throw Error('등용 또는 정찰을 시도할 장수를 선택하세요.');const actor=hero(s,hid);if(!actor)throw Error('장수를 확인하세요.');actionHero(s,actor.city,hid);if(roadDistance(actor.city,cid)>missionRange(actor))throw Error('이 장수의 이동 가능 범위를 벗어났습니다. 명마를 장착하세요.');return actor;}
 function missionResult(s,actor,cid,kind,target,isAI=false){
+ assertRelationData();
  const c=city(s,cid),cost=missionCost(actor,cid,kind),risk=gateRisk(s,actor,cid,kind),chance=kind==='scout'?100:kind==='poach'?poachChance(actor,target,s):recruitChance(actor,target,s),origin=actor.city;
  if(isAI){const a=s.ai[actor.faction];if(!a||a.gold<cost.gold||a.food<cost.food)return null;a.gold-=cost.gold;a.food-=cost.food;}else pay(s,cost);
  spendAction(s,actor,kind==='scout'?'정찰':kind==='poach'?'적장 회유':'장수 등용');
@@ -305,7 +319,7 @@ function aiTurn(s){ // one expansion or raid per faction on scheduled turns
  trimAllocations(s,from.id);trimAllocations(s,dest.id);
  }
 }
-function nextTurn(s){if(s.status!=='playing'||s.battle||s.defenseQueue?.length)throw Error('방어전 또는 현재 전투를 먼저 완료하세요.');s.turn++;const inc=income(s);for(const [k,v] of Object.entries(inc))s[k]+=v;
+function nextTurn(s){assertRelationData();if(s.status!=='playing'||s.battle||s.defenseQueue?.length)throw Error('방어전 또는 현재 전투를 먼저 완료하세요.');s.turn++;const inc=income(s);for(const [k,v] of Object.entries(inc))s[k]+=v;
  for(const c of owned(s)){c.pop+=Math.floor(c.pop*.012);c.loyalty=clamp(c.loyalty+1,0,100);}
  for(const h of s.heroes.filter(h=>h.alive&&h.appeared)){recover(h);h.injured=Math.max(0,h.injured-1);}emerge(s);processRelations(s);const salary=paySalaries(s,s.player);
  for(const [id,r] of Object.entries(s.relations)){if(r.until&&s.turn>=r.until){r.type='neutral';r.until=0;log(s,faction(id).name+'과(와)의 협정이 만료되었습니다.');}}
@@ -372,6 +386,7 @@ function settleBattleTroops(s,b,outcome){
  return {losses,enemyLoss};
 }
 function startBattle(s,mode,target,difficulty=1){
+ assertRelationData();
  if(s.battle||s.defenseQueue?.length||s.status!=='playing')throw Error('침공 방어 또는 현재 전투를 먼저 완료하세요.');
  let host=city(s,s.location);if(!host||host.owner!==s.player)throw Error('아군 성에서 출전하세요.');
  if(!['hunt','siege'].includes(mode)||!Number.isInteger(difficulty)||difficulty<1||difficulty>3)throw Error('출전 명령을 확인하세요.');
@@ -425,6 +440,7 @@ function toggleSupport(s,cid){if(s.battle)throw Error('방어전 시작 후에�
 function defenseUnit(h,id,name,side,base,cls,troops,assigned,training,wall=0){const st=h?stats(h):D.classes[cls],v=h?vitals(h):{hp:st.hp,maxHp:st.hp,mp:st.mp,maxMp:st.mp};return {id,hero:h?.id||null,name,side,baseCity:base,cls:h?.cls||cls,sprite:st.sprite,x:0,y:0,hp:v.hp,maxHp:v.maxHp,mp:v.mp,maxMp:v.maxMp,atk:st.atk,def:st.def+wall,move:st.move,range:st.range,skill:st.skill,kind:st.kind,cost:st.cost,done:false,moved:false,guard:false,troops,maxTroops:troops,originalAssigned:assigned,training,defeats:0,ultimate:h?ultimateFor(h):D.classUltimates[cls],ultimateUsed:false};}
 function defensePlacement(b,side,units,span){for(let i=0;i<units.length;i++){const row=i%b.h, col=Math.floor(i/b.h);units[i].x=side==='ally'?1+col:b.w-2-col;units[i].y=(row+Math.floor(b.h/2))%b.h;b.cells[units[i].y*b.w+units[i].x]=side==='ally'?'stone':'grass';}}
 function startDefense(s){
+ assertRelationData();
  if(s.battle||s.status!=='playing')throw Error('현재 방어전을 시작할 수 없습니다.');cleanDefenseQueue(s);const o=defenseOptions(s);if(!o)throw Error('현재 침공이 없습니다.');const {q,home,from,local,attack}=o;if(s.food<o.food)throw Error('지원군 군량이 부족합니다.');
  pay(s,{food:o.food});const allies=[],enemies=[],res=reserveTroops(s,home.id);
  // Unassigned garrison goes to the local defenders; a city with no officers uses militia.
@@ -482,5 +498,5 @@ function validSave(s){
  }
  return true;
 }
-return {recover,trait,officerTrait,ultimateFor,related,leaderOf,processRelations,officerDeath,beginSide,endSide,cleanDefenseQueue,defenseOptions,toggleSupport,startDefense,autoDefense,hiddenHeroes,discover,healHero,waitBattle,battlePotion,rewardGain,shopPrice,specialty,setAuto,commandCapacity,assignedTroops,reserveTroops,partyTroops,militarySummary,allocateTroops,autoAllocateTroops,trainingCost,trainingGain,trainTroops,battleCost,transferCost,transferGroupCost,transferGroup,combatPower,stationed,freeHeroes,prisoners,vitals,knownIntel,freshIntel,roadDistance,missionRange,missionActors,missionCost,gateRisk,scout,poach,poachChance,rewardItem,ransom,releasePrisoner,aiRecruitMission,actionPoints,readyHeroes,readyParty,normalizeSave,recruitChance,clone,rand,clamp,city,hero,faction,neighbors,owned,activeHeroes,localHeroes,relation,log,newGame,stats,income,upgradeCost,canPay,pay,upgrade,recruitTroops,rest,appoint,recruit,gift,changeClass,buy,equip,toggleParty,transfer,selectBase,diplomacy,nextTurn,terrainAt,movementCost,living,unitAt,reachable,skillRange,inRange,canAttack,canSkill,readyAllies,startBattle,addCombat,damage,action,checkBattle,finishBattle,validSave,dist};
+return {build:'027',assertRelationData,recover,trait,officerTrait,ultimateFor,related,leaderOf,processRelations,officerDeath,beginSide,endSide,cleanDefenseQueue,defenseOptions,toggleSupport,startDefense,autoDefense,hiddenHeroes,discover,healHero,waitBattle,battlePotion,rewardGain,shopPrice,specialty,setAuto,commandCapacity,assignedTroops,reserveTroops,partyTroops,militarySummary,allocateTroops,autoAllocateTroops,trainingCost,trainingGain,trainTroops,battleCost,transferCost,transferGroupCost,transferGroup,combatPower,stationed,freeHeroes,prisoners,vitals,knownIntel,freshIntel,roadDistance,missionRange,missionActors,missionCost,gateRisk,scout,poach,poachChance,rewardItem,ransom,releasePrisoner,aiRecruitMission,actionPoints,readyHeroes,readyParty,normalizeSave,recruitChance,clone,rand,clamp,city,hero,faction,neighbors,owned,activeHeroes,localHeroes,relation,log,newGame,stats,income,upgradeCost,canPay,pay,upgrade,recruitTroops,rest,appoint,recruit,gift,changeClass,buy,equip,toggleParty,transfer,selectBase,diplomacy,nextTurn,terrainAt,movementCost,living,unitAt,reachable,skillRange,inRange,canAttack,canSkill,readyAllies,startBattle,addCombat,damage,action,checkBattle,finishBattle,validSave,dist};
 })();
