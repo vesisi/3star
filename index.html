@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111c22">
+<title>삼별천하 · 3 STAR — 천하의 주인</title>
+<link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
+<link rel="shortcut icon" href="favicon.ico">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css?v=006">
+<script defer src="js/sprites.js?v=006"></script><script defer src="js/data.js?v=006"></script><script defer src="js/game.js?v=006"></script><script defer src="js/map.js?v=006"></script><script defer src="js/battle.js?v=006"></script><script defer src="js/ui.js?v=006"></script>
+</head>
+<body>
+<header class="topbar">
+ <a class="brand" href="./" aria-label="삼별천하 홈"><span class="brand-mark">✦<i>✦ ✦</i></span><span><b>삼별천하</b><small>3 STAR · 천하의 주인</small></span></a>
+ <div id="date" class="date"></div>
+ <div class="top-actions"><button class="quiet" data-act="help" title="도움말">도움말</button><button data-act="save" class="quiet">저장</button><button data-act="settings" class="quiet">설정</button><button class="primary" data-act="next" id="nextBtn">다음 달 <span>›</span></button></div>
+</header>
+<div id="resourceBar" class="resources"></div>
+<nav id="tabs" class="tabs" aria-label="게임 메뉴">
+ <button data-tab="map" class="active">천하 지도</button><button data-tab="city">성 경영</button><button data-tab="heroes">장수 및 장비</button><button data-tab="diplomacy">외교</button><button data-tab="log">연대기</button>
+</nav>
+<main id="app" tabindex="-1"></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="modal"><div id="modalBody"></div></dialog>
+<input hidden type="file" id="importFile" accept=".json,application/json">
+<noscript>이 게임을 실행하려면 JavaScript를 활성화하십시오.</noscript>
+</body></html>
