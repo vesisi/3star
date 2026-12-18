@@ -338,3 +338,184 @@ button,select{touch-action:manipulation}
 .heal-row .sprite-icon{width:32px;height:32px}.heal-row small{display:block;color:var(--muted);font-size:11px}
 .heal-buttons{display:flex;gap:3px;flex-wrap:wrap}.heal-buttons button{padding:5px;font-size:11px}
 @media(max-width:490px){.heal-row{grid-template-columns:32px minmax(0,1fr)}.heal-buttons{grid-column:2;justify-content:flex-start}.heal-row small{font-size:10px}}
+
+/* 022: relationship panels, defensive war and signature skills */
+.officer-feature{margin:8px 0;padding:10px;border:1px solid #6c6449;background:#272e27;border-radius:7px;font-size:13px}.officer-feature p{margin:6px 0;line-height:1.5}
+.support-row{padding:8px 0;border-bottom:1px solid #42534e}.ultimate-button{border-color:#a38a58!important;color:#fce1a3}.ultimate-button.selected{color:#271c0d!important}
+.wide-battle .battle-roster{max-height:30dvh;overflow:auto;align-content:start;scrollbar-width:thin}.wide-battle.large-defense .board-scroll{overflow:auto;justify-content:flex-start;align-items:flex-start;touch-action:pan-x pan-y}.wide-battle.large-defense .board{min-width:max(100%,calc(var(--grid-w)*42px))!important;width:max(100%,calc(var(--grid-w)*42px));height:auto;max-width:none;max-height:none;aspect-ratio:var(--board-ratio)}.wide-battle.large-defense canvas{touch-action:pan-x pan-y}
+@media(max-width:650px) and (orientation:portrait){.wide-battle .battle-controls{grid-template-columns:repeat(5,minmax(0,1fr))}.wide-battle .battle-controls button{white-space:normal}.wide-battle .battle-roster{max-height:14dvh}}
+@media(min-width:651px),(orientation:landscape){.wide-battle .battle-controls{grid-template-columns:repeat(3,minmax(0,1fr))}.wide-battle .battle-controls button{white-space:normal;line-height:1.15}}
+
+/* 025 — compact, readable strategy screens; keep tactical board geometry intact. */
+body{font-size:13px;line-height:1.4}
+#app.mode-menu{padding:5px;scrollbar-width:thin}
+#app.mode-menu .panel-head{padding:6px 9px;gap:5px}
+#app.mode-menu .panel-head h2,#app.mode-menu .panel-head h3{font-size:13px;letter-spacing:0}
+#app.mode-menu .panel-body{padding:7px 8px}
+#app.mode-menu .panel{border-radius:6px}
+#app.mode-menu .big-layout{gap:5px}
+#app.mode-menu .split,#app.mode-menu .row,#app.mode-menu .buttons{gap:5px}
+#app.mode-menu button,dialog button{padding:5px 7px;font-size:12px;line-height:1.25;min-height:31px}
+#app.mode-menu button.small,dialog button.small{font-size:11px;padding:4px 6px;min-height:30px}
+#app.mode-menu select,#app.mode-menu input:not([type=file]),dialog select,dialog input:not([type=file]){font-size:12px;padding:5px 6px;min-height:31px}
+#app.mode-menu .subtle,dialog .subtle{font-size:11px;line-height:1.35}
+#app.mode-menu p,dialog p{margin:5px 0;line-height:1.4}
+#app.mode-menu .divider,dialog .divider{margin:6px 0}
+#app.mode-menu .tag,dialog .tag{font-size:10px;padding:2px 4px;line-height:1.2;white-space:nowrap}
+#app.mode-menu .stat,dialog .stat{padding:4px 5px;gap:1px}
+#app.mode-menu .stat small,dialog .stat small{font-size:10px}
+#app.mode-menu .stat b,dialog .stat b{font-size:12px;line-height:1.25}
+#app.mode-menu .stats-grid,dialog .stats-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr));gap:4px;margin:5px 0}
+#app.mode-menu .progress,dialog .progress{height:5px}
+#app.mode-menu .info-fold,dialog .info-fold{padding:4px 6px;margin-top:4px;border-radius:4px}
+#app.mode-menu .info-fold summary,dialog .info-fold summary{padding:3px 0;font-size:12px;line-height:1.3;min-height:25px}
+#app.mode-menu .info-fold[open] summary,dialog .info-fold[open] summary{margin-bottom:3px}
+#app.mode-menu .hero-layout{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
+.hero-layout .panel-body{min-width:0}
+#app.mode-menu .hero-toolbar{margin:0 0 4px}
+#app.mode-menu .hero-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:3px;max-height:54dvh;align-content:start}
+#app.mode-menu .hero-card{display:grid;grid-template-columns:27px minmax(0,1fr) auto;align-items:center;min-height:44px;padding:3px 4px;gap:4px;border-radius:4px}
+#app.mode-menu .hero-card .sprite-icon{width:26px;height:26px}
+#app.mode-menu .hero-card b{font-size:12px;line-height:1.25}
+#app.mode-menu .hero-card small{font-size:10px;line-height:1.25;margin:1px 0}
+#app.mode-menu .hero-card small b{font-size:10px}
+#app.mode-menu .hero-card>.tag{font-size:9px;padding:2px;margin:0}
+#app.mode-menu .hero-detail .detailtop{gap:6px;align-items:center;margin-bottom:5px}
+#app.mode-menu .hero-detail .detailtop .sprite-icon{width:43px;height:43px}
+#app.mode-menu .hero-detail .detailtop>div{min-width:0;flex:1}
+#app.mode-menu .hero-detail h2{font-size:19px;line-height:1.15;margin:0 0 3px}
+.hero-level{font-size:12px;color:var(--gold);font-weight:600}
+#app.mode-menu .hero-detail .detailtop .row{gap:3px;flex-wrap:wrap}
+.hero-core{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:4px;align-items:stretch}
+.hero-core-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+.hero-core-stats .stat{text-align:center;min-width:0}
+#app.mode-menu .vital-detail{margin:0;padding:4px 5px;display:flex;align-items:center}
+#app.mode-menu .vital-detail .vital-bars{width:100%;gap:2px;padding:0;margin:0}
+#app.mode-menu .vital-line,dialog .vital-line{font-size:11px;grid-template-columns:25px minmax(0,1fr) 53px;gap:3px;line-height:1.3}
+#app.mode-menu .vital-bars.compact .vital-line,dialog .vital-bars.compact .vital-line{font-size:10px;grid-template-columns:23px minmax(0,1fr) 46px}
+.hero-xp{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:5px;font-size:10px;color:var(--muted);margin:4px 0}
+.hero-xp b{font-size:10px;color:var(--gold)}
+.hero-actions{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:4px 0}
+#app.mode-menu .hero-stats{gap:3px}
+#app.mode-menu .hero-detail .hero-stats .stat{padding:3px 2px;gap:0}
+#app.mode-menu .hero-detail .hero-stats .stat b{font-size:11px}
+#app.mode-menu .hero-detail .hero-stats .stat small{font-size:9px}
+.hero-spacer{height:4px}
+#app.mode-menu .officer-feature{margin:3px 0;padding:5px 6px;font-size:11px;border-radius:4px}
+#app.mode-menu .officer-feature p{margin:3px 0;line-height:1.35}
+#app.mode-menu .allocate-editor,dialog .allocate-editor{margin:3px 0}
+#app.mode-menu .allocate-editor label,dialog .allocate-editor label{margin-bottom:3px;font-size:11px}
+#app.mode-menu .allocate-editor .row,dialog .allocate-editor .row{gap:3px}
+#app.mode-menu .troop-number,dialog .troop-number{width:65px;flex:1;max-width:100px}
+#app.mode-menu .allocate-editor .subtle,dialog .allocate-editor .subtle{margin-top:3px;font-size:10px}
+#app.mode-menu .reward-block,#app.mode-menu .military-summary,dialog .military-summary{margin:3px 0;padding:5px 6px;border-radius:4px}
+#app.mode-menu .reward-block .progress{margin:4px 0}
+#app.mode-menu .reward-block .row{margin-top:4px}
+#app.mode-menu .reward-block select{flex:1;min-width:0}
+#app.mode-menu .reward-block p{font-size:10px;margin:4px 0 0}
+#app.mode-menu .equip-slot{margin:3px 0;padding:4px;gap:4px}
+#app.mode-menu .equip-slot b{min-width:29px;font-size:11px}
+#app.mode-menu .equip-slot select{min-width:0;flex:1}
+#app.mode-menu .shop-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));padding:0;gap:3px}
+#app.mode-menu .item-card,dialog .item-card{padding:4px 5px;gap:5px;min-height:42px;border-radius:4px}
+#app.mode-menu .item-card>div:nth-child(2),dialog .item-card>div:nth-child(2){min-width:0;flex:1}
+#app.mode-menu .item-card b,dialog .item-card b{font-size:12px}
+#app.mode-menu .item-card small,dialog .item-card small{font-size:10px;margin-top:1px;line-height:1.25}
+#app.mode-menu .item-glyph,dialog .item-glyph{font-size:19px;width:24px;flex:none}
+#app.mode-menu .item-card button,dialog .item-card button{white-space:nowrap}
+#app.mode-menu .city-hud{gap:4px;margin:0 0 3px}
+#app.mode-menu .city-hud h2{font-size:15px;margin:0}
+#app.mode-menu .city-summary{gap:3px;margin:4px 0;grid-template-columns:repeat(auto-fit,minmax(min(100%,65px),1fr))}
+#app.mode-menu .city-screen .actor-picker{padding:4px 5px;margin:4px 0}
+#app.mode-menu .city-screen .actor-picker .form-label{font-size:11px;gap:4px}
+#app.mode-menu .city-screen .actor-picker .subtle{font-size:10px}
+#app.mode-menu .subtabs{gap:3px;margin:4px 0}
+#app.mode-menu .subtabs button{padding:4px 3px;min-height:30px;font-size:11px}
+#app.mode-menu .city-screen .view-section .cards{gap:4px}
+#app.mode-menu .building,dialog .building,#app.mode-menu .dip-card{padding:6px;gap:4px;border-radius:5px}
+#app.mode-menu .building b,dialog .building b{font-size:13px}
+#app.mode-menu .building p,dialog .building p{font-size:11px;margin:3px 0;line-height:1.35}
+#app.mode-menu .building button,dialog .building button{margin-top:4px}
+#app.mode-menu .auto-row,#app.mode-menu .search-row,#app.mode-menu .recruit-toolbar,dialog .heal-shop{gap:4px;margin:4px 0}
+#app.mode-menu .recruit-grid,dialog .compact-roster{gap:3px}
+#app.mode-menu .recruit-grid .party-card,dialog .party-card{padding:4px;gap:4px;min-height:36px}
+#app.mode-menu .party-card b,dialog .party-card b{font-size:12px}
+#app.mode-menu .party-card small,dialog .party-card small{font-size:10px;margin-top:1px;line-height:1.25}
+#app.mode-menu .party-card .sprite-icon,dialog .party-card .sprite-icon{width:25px;height:25px}
+#app.mode-menu .allocation-card{padding:4px;margin:3px 0}
+#app.mode-menu .allocation-card .sprite-icon{width:24px;height:24px}
+#app.mode-menu .dip-grid{gap:5px}
+#app.mode-menu .dip-card h3{font-size:13px;margin:0 0 3px}
+#app.mode-menu .dip-card .row,#app.mode-menu .dip-card .progress{margin-top:5px}
+#app.mode-menu .dip-card .row{gap:3px;flex-wrap:wrap}
+#app.mode-menu .dip-card button{min-width:0;white-space:normal;flex:1 1 53px;font-size:11px}
+#app.mode-menu .journal,.log-entry{font-size:12px}
+dialog{width:min(640px,calc(100vw - 14px));max-height:92dvh;border-radius:8px;font-size:13px}
+dialog .modal-head{padding:7px 9px;gap:5px}
+dialog .modal-head h2{font-size:15px;line-height:1.25}
+dialog .modal-head button{min-height:29px}
+dialog .modal-body{padding:8px 9px}
+dialog .modal-footer{gap:5px;margin-top:7px}
+dialog .menu-grid,dialog .help-classes,dialog .stack{gap:5px}
+dialog .menu-grid button{min-height:34px}
+dialog .roster-label{margin:5px 0 3px}
+dialog .roster-line,dialog .mission-row,dialog .city-overview-line,dialog .recruit-line{padding:4px;gap:4px}
+dialog .roster-line .sprite-icon,dialog .mission-row .sprite-icon,dialog .recruit-line .sprite-icon{width:26px;height:26px}
+dialog .roster-line b,dialog .mission-row b,dialog .recruit-line b{font-size:12px}
+dialog .roster-line small,dialog .mission-row small,dialog .city-overview-line small,dialog .recruit-line small{font-size:10px;line-height:1.3;margin-top:1px}
+dialog .heal-row{padding:4px 0;grid-template-columns:25px minmax(0,1fr) auto;gap:4px}
+dialog .heal-row .sprite-icon{width:25px;height:25px}
+dialog .heal-buttons{grid-column:auto;gap:3px}
+dialog .help-section{margin:5px 0;padding:6px}
+dialog .help-section h3{font-size:13px;margin:4px 0}
+dialog .help-section ol{margin:4px 0;padding-left:18px}
+dialog .help-section li{margin:3px 0}
+dialog .help-class{padding:5px}
+dialog .help-class-top .sprite-icon{width:30px;height:30px}
+.transfer-route{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1.7fr);gap:7px;align-items:center;padding:6px;background:#132329;border:1px solid var(--line);border-radius:5px}
+.transfer-route>div{display:grid;gap:2px}
+.transfer-route .form-label{display:grid;gap:2px;margin:0;color:var(--gold);font-size:11px}
+.transfer-route select{width:100%}
+.transfer-heading{margin:5px 0 3px}
+.transfer-roster{max-height:min(45dvh,350px);overflow:auto;display:grid;gap:3px;scrollbar-width:thin}
+.transfer-officer{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:4px;padding:3px 5px;border:1px solid var(--line);background:#17272d;border-radius:4px}
+.transfer-officer .sprite-icon{width:24px;height:24px}
+.transfer-officer b{font-size:12px}
+.transfer-officer small{display:block;font-size:10px;color:var(--muted);line-height:1.25}
+.transfer-total{display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap;padding:5px;margin-top:5px;font-size:12px;background:#112027;border:1px solid var(--line);border-radius:4px}
+@media (orientation:portrait) and (max-width:700px){
+ #app.mode-menu{padding:3px}
+ #app.mode-menu .panel-head{padding:5px 7px}
+ #app.mode-menu .panel-body{padding:5px 6px}
+ #app.mode-menu .hero-list{grid-template-columns:repeat(2,minmax(0,1fr));max-height:112px}
+ #app.mode-menu .hero-card{min-height:40px;grid-template-columns:23px minmax(0,1fr);gap:2px 3px;padding:3px}
+ #app.mode-menu .hero-card .sprite-icon{width:23px;height:23px}
+ #app.mode-menu .hero-card>.tag{grid-column:2;justify-self:start;font-size:9px;line-height:1;padding:1px 3px}
+ #app.mode-menu .hero-card small{font-size:9px}
+ #app.mode-menu .hero-card small b{font-size:9px}
+ #app.mode-menu .hero-detail .detailtop .sprite-icon{width:39px;height:39px}
+ #app.mode-menu .hero-detail h2{font-size:18px}
+ #app.mode-menu .hero-core-stats .stat b{font-size:11px}
+ #app.mode-menu .city-summary{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #app.mode-menu .recruit-grid .party-card button{min-height:30px;font-size:11px}
+ #app.mode-menu .shop-grid{grid-template-columns:1fr}
+ #app.mode-menu .dip-grid{grid-template-columns:1fr}
+ .game-hud .top-actions button{min-height:29px;padding:4px 6px}
+ .game-hud .resource{padding:3px 1px}
+ .tabs button{padding:5px 1px;min-height:28px}
+ .command-dock{padding:4px;gap:3px}
+ .dock-actions button{min-height:30px}
+ .dock-links button{min-height:28px}
+ dialog .heal-row{grid-template-columns:25px minmax(0,1fr)}
+ dialog .heal-buttons{grid-column:2}
+}
+@media (max-width:350px){
+ .hero-core{grid-template-columns:minmax(0,1fr)}
+ .hero-core-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #app.mode-menu .hero-list{max-height:115px}
+}
+@media(orientation:landscape) and (max-height:500px){
+ dialog{max-height:95dvh}
+ #app.mode-menu .hero-list{max-height:50dvh}
+ .transfer-roster{max-height:35dvh}
+}
