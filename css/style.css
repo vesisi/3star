@@ -604,3 +604,29 @@ dialog .help-class-top .sprite-icon{width:30px;height:30px}
  .hero-name-row{flex-wrap:wrap;justify-content:flex-start}
  .dip-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+
+/* 041: unified-world ending, compact with its own scrollable chronicle. */
+.ending-tag{color:#ffe0a2;background:#50452e;border-color:#8b7449;white-space:nowrap}
+.ending-screen{display:grid;gap:8px;min-width:0}
+.ending-art{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;max-height:min(32vh,260px);max-height:min(32dvh,260px);border:1px solid #9b8353;border-radius:7px}
+.ending-copy{text-align:center;overflow-wrap:anywhere}
+.ending-copy h3{font-size:21px;letter-spacing:.14em;margin:0;color:#f5d59b}
+.ending-copy p{font-size:13px;line-height:1.45;margin:2px 0 0;color:var(--text)}
+.ending-copy b{color:var(--gold)}
+.ending-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.ending-stats span{font-size:11px;text-align:center;padding:6px 2px;border:1px solid var(--line);border-radius:5px;background:#14232a}
+.ending-stats b{font-size:13px;color:#f5d59b}
+.ending-screen h4{font-size:12px;margin:0;color:var(--gold)}
+.ending-log{max-height:min(24vh,190px);max-height:min(24dvh,190px);overflow:auto;overscroll-behavior:contain;min-height:55px;border:1px solid var(--line);border-radius:5px;padding:0 7px;background:#132229;scrollbar-width:thin}
+.ending-entry{display:grid;grid-template-columns:64px 1fr;gap:6px;font-size:12px;line-height:1.4;padding:6px 0;border-bottom:1px solid #31444a;overflow-wrap:anywhere}
+.ending-entry small{font-size:10px;color:var(--muted)}
+.ending-entry:last-child{border:0}
+.ending-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.ending-actions button{padding:9px 3px;min-height:42px;font-size:13px;white-space:nowrap}
+@media(max-width:650px){
+ .ending-screen{gap:6px}
+ .ending-art{max-height:29vh;max-height:29dvh}
+ .ending-copy h3{font-size:19px}
+ .ending-copy p{font-size:12px}
+ .ending-log{max-height:min(22vh,160px);max-height:min(22dvh,160px)}
+}
