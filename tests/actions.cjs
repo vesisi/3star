@@ -19,7 +19,7 @@ const random=(n,fn)=>{const old=Math.random;Math.random=()=>n;try{return fn();}f
  G.upgrade(s,id,'farm','liubei');
  checkSpent(s,'liubei',()=>G.recruitTroops(s,id,'liubei'));
  checkSpent(s,'liubei',()=>G.toggleParty(s,'liubei'));
- checkSpent(s,'liubei',()=>G.recruit(s,'liufeng','liubei'));
+ checkSpent(s,'liubei',()=>G.recruit(s,'r018_020','liubei'));
  G.selectBase(s,id);assert(!s.party.includes('liubei'));
  const participants=s.party.slice();
  G.startBattle(s,'hunt',id);
@@ -39,25 +39,25 @@ const random=(n,fn)=>{const old=Math.random;Math.random=()=>n;try{return fn();}f
  assert.throws(()=>G.startBattle(s,'hunt',s.location),/자원/);
  assert.equal(JSON.stringify(s),before);
  s.gold=0;before=JSON.stringify(s);
- assert.throws(()=>G.recruit(s,'liufeng','liubei'),/자원/);
+ assert.throws(()=>G.recruit(s,'r018_020','liubei'),/자원/);
  assert.equal(JSON.stringify(s),before);
 }
 // Recruitment requires an eligible, explicitly chosen actor at the same city.
 // Guaranteed test outcomes are produced by stubbing only the random roll.
 {
- let s=fresh();const high=G.hero(s,'liubei'),low=G.hero(s,'mifang'),target=G.hero(s,'liufeng');
+ let s=fresh();const high=G.hero(s,'liubei'),low=G.hero(s,'mifang'),target=G.hero(s,'r018_020');
  assert(G.recruitChance(high)>G.recruitChance(low));
  assert.equal(G.recruitChance(high),87);
  assert.equal(G.recruitChance(low),71);
  assert.throws(()=>G.recruit(s,target.id),/선택/);
  assert.throws(()=>G.recruit(s,target.id,'caocao'),/아군|행동/);
  let gold=s.gold,r=random(.99999,()=>G.recruit(s,target.id,low.id));
- assert.equal(r.won,false);assert.equal(target.faction,'free');assert.equal(s.gold,gold-180);
+ assert.equal(r.won,false);assert.equal(target.faction,'free');assert.equal(s.gold,gold-100);
  checkSpent(s,low.id,()=>G.recruit(s,target.id,low.id));
  r=random(.75,()=>G.recruit(s,target.id,high.id));
- assert.equal(r.won,true);assert.equal(target.faction,s.player);assert.equal(s.gold,gold-360);
- assert.equal(G.actionPoints(s,high),0);assert.equal(G.actionPoints(s,target),1);
- G.toggleParty(s,target.id);assert(s.party.includes(target.id));
+ assert.equal(r.won,true);assert.equal(target.faction,s.player);assert.equal(s.gold,gold-200);
+ assert.equal(G.actionPoints(s,high),0);assert.equal(G.actionPoints(s,target),0);
+ assert.throws(()=>G.toggleParty(s,target.id),/행동/);random(.99,()=>G.nextTurn(s));G.toggleParty(s,target.id);assert(s.party.includes(target.id));
 }
 // A single selected officer may take only one personal action.
 for(const [label,act] of [

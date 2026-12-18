@@ -21,7 +21,7 @@ for(const f of D.factions.filter(f=>f.id!=='neutral')){
  assert(G.validSave(s));
  assert.equal(s.heroes.filter(h=>h.faction==='free').length,378);
  assert.equal(s.heroes.filter(h=>h.faction!=='free').length,22);
- for(const c of s.cities)assert.equal(G.freeHeroes(s,c.id).length,18,c.name);
+ for(const c of s.cities)assert.equal(G.freeHeroes(s,c.id).length,2,c.name);
  assert.equal(G.activeHeroes(s).length,D.people.slice(0,42).filter(h=>h.faction===f.id).length);
 }
 
@@ -33,8 +33,8 @@ for(const f of D.factions.filter(f=>f.id!=='neutral')){
  assert(roll(0,()=>G.recruit(s,id,'liubei')).won);
  assert.equal(G.activeHeroes(s).length,n+1);
  assert.equal(target.faction,'shu');assert.equal(target.troops,0);
- assert.equal(s.gold,gold-180);assert.equal(G.actionPoints(s,G.hero(s,'liubei')),0);
- assert.equal(G.freeHeroes(s,s.location).length,17);
+ assert.equal(s.gold,gold-100);assert.equal(G.actionPoints(s,G.hero(s,'liubei')),0);
+ assert.equal(G.freeHeroes(s,s.location).length,1);
  assert.throws(()=>G.recruit(s,id,'guanyu'),/대상/);
  assert(G.validSave(s));
 }
@@ -44,7 +44,7 @@ for(const f of D.factions.filter(f=>f.id!=='neutral')){
  const s=fresh(),target=G.freeHeroes(s,'hanzhong').find(h=>h.id.includes('018'));
  assert.throws(()=>G.recruit(s,target.id,'liubei'),/정찰/);
  assert(roll(.99,()=>G.scout(s,'hanzhong','liubei')).won);
- assert.equal(G.knownIntel(s,'hanzhong').free.length,18);
+ assert.equal(G.knownIntel(s,'hanzhong').free.length,2);
  const old=Math.random;let rolls=[.99,0];Math.random=()=>rolls.shift()??0;
  try{assert(G.recruit(s,target.id,'guanyu').won);}finally{Math.random=old;}
  assert.equal(target.city,'chengdu');assert.equal(target.faction,'shu');
@@ -56,7 +56,7 @@ for(const f of D.factions.filter(f=>f.id!=='neutral')){
 {
  const s=legacy(fresh());
  assert(G.validSave(s));
- roll(0,()=>G.recruit(s,'liufeng','liubei'));
+ const oldTarget=G.hero(s,'liufeng');oldTarget.appeared=true;oldTarget.discovered=true;roll(0,()=>G.recruit(s,'liufeng','liubei'));
  s.gold=3456;G.hero(s,'guanyu').level=6;G.hero(s,'guanyu').xp=14;
  const saved=JSON.parse(JSON.stringify(s)),oldHeroes=JSON.stringify(saved.heroes),oldCities=JSON.stringify(saved.cities);
  assert(G.validSave(saved));G.normalizeSave(saved);

@@ -39,14 +39,14 @@ function rejectUnchanged(s,fn,re){const before=JSON.stringify(s);assert.throws(f
  const food=G.battleCost(s,'hunt').food,origFood=s.food;
  G.startBattle(s,'hunt',s.location);assert.equal(s.food,origFood-food);
  const b=s.battle,u=b.units.find(u=>u.hero===h.id),enemy=b.units.find(u=>u.side==='enemy');
- assert.equal(u.maxTroops,h.troops);assert.equal(b.units.filter(u=>u.side==='ally').reduce((n,u)=>n+u.maxTroops,0),p);
+ assert.equal(u.maxTroops,0);assert.equal(b.units.filter(u=>u.side==='ally').reduce((n,u)=>n+u.maxTroops,0),0);
  assert(G.combatPower({...u,troops:100,training:90}).atk>G.combatPower({...u,troops:0,training:0}).atk);
  assert(G.combatPower({...u,troops:100,training:90}).atk>G.combatPower({...u,troops:100,training:0}).atk);
- const base=u.troops;rolls(.5,()=>G.damage(b,{...enemy,atk:40},u));assert(u.troops<base);
+ const base=h.troops;rolls(.5,()=>G.damage(b,{...enemy,atk:40},u));assert.equal(u.troops,0);
  assert.equal(h.troops,base); // troop losses are settled once at battle end
  assert.equal(home.garrison,total);
  const freshSave=G.normalizeSave(JSON.parse(JSON.stringify(s)));assert.equal(freshSave.battle.units[0].troops,u.troops);invariant(freshSave);
- const loss=base-u.troops,result=G.finishBattle(s,'won');assert.equal(result.losses,loss);assert.equal(home.garrison,total-loss);assert.equal(h.troops,base-loss);invariant(s);
+ const loss=0,result=G.finishBattle(s,'won');assert.equal(result.losses,loss);assert.equal(home.garrison,total-loss);assert.equal(h.troops,base-loss);invariant(s);
 }
 {
  const s=fresh(),home=city(s,'chengdu'),dest=city(s,'jiangzhou'),oldHome=home.garrison,oldDest=dest.garrison;
@@ -71,7 +71,7 @@ function rejectUnchanged(s,fn,re){const before=JSON.stringify(s);assert.throws(f
 }
 {
  const s=fresh(),h=hero(s,'liubei'),p=G.partyTroops(s),home=city(s,s.location),total=home.garrison;
- G.startBattle(s,'hunt',home.id);const result=G.finishBattle(s,'retreat');assert(result.losses>0&&result.losses<=p);
+ G.startBattle(s,'hunt',home.id);const result=G.finishBattle(s,'retreat');assert.equal(result.losses,0);
  assert.equal(home.garrison,total-result.losses);invariant(s);
 }
 // Migrate old 005 state, including a battle already underway, without creating any soldiers.

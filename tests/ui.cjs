@@ -37,7 +37,7 @@ async function until(test){for(let i=0;i<250;i++){if(test())return;await new Pro
   b.units.filter(u=>u.side==='ally').forEach((u,i)=>{u.hp=u.maxHp;u.x=1;u.y=i;u.done=i!==0;u.moved=false;});
   let a=b.units.find(u=>u.side==='ally');a.range=[1,1];a.atk=1000;
   if(skill){a.kind='strike';a.skill='연격';a.cost=1;a.mp=10;}
-  b.units.filter(u=>u.side==='enemy').forEach((u,i)=>{u.hp=victory?(i===0?1:0):u.maxHp;u.x=i===0?2:10;u.y=i;u.done=false;});
+  b.units.filter(u=>u.side==='enemy').forEach((u,i)=>{u.hp=victory?(i===0?1:0):u.maxHp;u.x=i===0?2:b.w-1;u.y=i;u.done=false;});
   return s;
  }
  h=boot(setup(h.state()));h.click('battle-mode','attack');h.hit(2,0);
@@ -57,11 +57,11 @@ async function until(test){for(let i=0;i<250;i++){if(test())return;await new Pro
  assert.match(h.node('app').innerHTML,/행동력 0\/1/);
  let spare=h.G.readyHeroes(h.state())[0];assert(spare);h.click('party',spare.id);h.click('hunt');h.click('start-hunt','1');assert.equal(h.state().battle.units.filter(u=>u.side==='ally').length,1);
  // Fresh game: select an explicit recruiter before attempting an offer.
- let city=boot();city.click('start');city.click('manage-recruit','chengdu');city.click('recruit','liufeng');assert.match(city.node('toast').textContent,/담당 장수/);
- city.change('chengdu','liubei');city.click('recruit','liufeng');assert.match(city.modal(),/유비.*매력 95.*유봉/);city.click('confirm');
+ let city=boot();city.click('start');city.click('manage-recruit','chengdu');city.click('recruit','r018_020');assert.match(city.node('toast').textContent,/담당 장수/);
+ city.change('chengdu','liubei');city.click('recruit','r018_020');assert.match(city.modal(),/유비.*매력 95.*허유/);city.click('confirm');
  assert.match(city.modal(),/YES · 등용 성공|NO · 등용 거절/);
  assert.equal(city.G.actionPoints(city.state(),city.G.hero(city.state(),'liubei')),0);
- assert.equal(city.state().gold,1020);
+ assert.equal(city.state().gold,1100);
  // City census and two distinct mission actors; deterministic scout/recruit rolls.
  let seq=[.99,.99,0],exp=boot(null,()=>seq.shift()??.99);exp.click('start');
  assert.equal((exp.node('app').innerHTML.match(/data-act="select-city"/g)||[]).length,21);assert.match(exp.node('app').innerHTML,/pin-count/);exp.click('show-party');assert.match(exp.modal(),/HP/);exp.click('close');
@@ -94,7 +94,7 @@ async function until(test){for(let i=0;i<250;i++){if(test())return;await new Pro
  assert(!military.state().party.includes('liubei'));
  assert.match(military.node('app').innerHTML,/군사 훈련/);
  military.click('open-map');military.click('hunt');military.click('start-hunt','1');
- assert.match(military.node('battleSide').innerHTML,/병력/);assert.match(military.node('battleSide').innerHTML,/battle-chip/);military.click('battle-log');assert.match(military.modal(),/전투 기록/);military.click('close');assert.match(military.node('battleSide').innerHTML,/훈련/);
+ assert.match(military.node('battleSide').innerHTML,/개인 사냥/);assert.match(military.node('battleSide').innerHTML,/battle-chip/);military.click('battle-log');assert.match(military.modal(),/전투 기록/);military.click('close');assert.match(military.node('battleSide').innerHTML,/개인 사냥/);
  // Verify class ranges exactly match actual target validation in all directions.
  for(const [cls,c] of Object.entries(h.D.classes)){
   const a={...c,id:'a',side:'ally',x:0,y:0,hp:10};const skill=h.G.skillRange(a);

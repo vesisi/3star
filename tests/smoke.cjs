@@ -7,7 +7,7 @@ G.upgrade(s,c.id,'farm','liubei');assert(c.farm===4&&s.gold<gold);
 assert.equal(G.actionPoints(s,G.hero(s,'liubei')),0);
 assert.throws(()=>G.recruitTroops(s,c.id,'liubei'),/행동/);
 G.recruitTroops(s,c.id,'zhangfei');assert(c.garrison>175);
-G.buy(s,'horse','mifang');G.equip(s,h.id,'horse','horse');assert(G.stats(h).move===7);
+G.buy(s,'horse');G.equip(s,h.id,'horse','horse');assert(G.stats(h).move===7);
 G.equip(s,h.id,'horse',null);assert.equal(G.stats(h).move,6);assert.equal(G.actionPoints(s,h),1);
 G.diplomacy(s,'wei','gift','zhaoyun');
 G.recruitTroops(s,c.id,'guanyu');G.recruitTroops(s,c.id,'mifang');

@@ -13,7 +13,7 @@ const ap=(s,id)=>G.actionPoints(s,h(s,id));
  let s=fresh();let officer=h(s,'guanyu');let gold=s.gold;
  G.upgrade(s,s.location,'farm','guanyu');assert.equal(ap(s,'guanyu'),0);
  let old=officer.loyalty;
- G.gift(s,'guanyu');assert.equal(officer.loyalty,Math.min(100,old+12));
+ G.gift(s,'guanyu');assert.equal(officer.loyalty,Math.min(100,old+G.rewardGain(s,officer)));
  G.rewardItem(s,'guanyu','iron');assert.equal(s.inventory.iron,0);
  G.buy(s,'horse');G.equip(s,'guanyu','horse','horse');assert.equal(officer.equip.horse,'horse');
  assert.equal(ap(s,'guanyu'),0);assert.equal(G.stats(officer).move,7);
@@ -22,7 +22,7 @@ const ap=(s,id)=>G.actionPoints(s,h(s,id));
 // Unscouted foreign cities have no roster; successful scouting reveals snapshot only.
 {
  let s=fresh();assert.equal(G.stationed(s,'chengdu').length,5);
- assert(G.knownIntel(s,'chengdu').free.some(x=>x.id==='liufeng'));
+ assert(G.knownIntel(s,'chengdu').free.some(x=>x.id==='r018_020'));
  assert.equal(G.knownIntel(s,'hanzhong'),null);
  assert.throws(()=>G.recruit(s,'weiyan','liubei'),/정찰/);
  assert.equal(ap(s,'liubei'),1);
@@ -46,7 +46,7 @@ const ap=(s,id)=>G.actionPoints(s,h(s,id));
  assert.equal(ap(s,'liubei'),1);
  assert(G.missionActors(s,'xiangyang').some(x=>x.id==='liubei'));
  assert(rolls([.99],()=>G.scout(s,'xiangyang','liubei')).won);
- assert(G.knownIntel(s,'xiangyang').free.some(x=>x.id==='zhugeliang'));
+ assert(G.knownIntel(s,'xiangyang').free.some(x=>x.id==='r018_072'));
  const record=G.normalizeSave(JSON.parse(JSON.stringify(s)));assert(G.validSave(record));
  record.turn+=3;assert.equal(G.freshIntel(record,'xiangyang'),false);
 }
@@ -85,9 +85,9 @@ const ap=(s,id)=>G.actionPoints(s,h(s,id));
 {
  let s=fresh();const enemy=h(s,'xiahou');c(s,'hanzhong').owner='wei';enemy.city='hanzhong';
  for(const v of s.heroes.filter(x=>x.faction==='free'&&c(s,x.city).owner==='shu')){v.faction='shu';v.loyalty=100;}
- h(s,'liufeng').loyalty=25;
- for(const v of G.activeHeroes(s))if(v.id!=='liufeng')v.loyalty=100;
- let r=rolls([.99,0],()=>G.aiRecruitMission(s,'wei'));assert(r?.won);assert.equal(h(s,'liufeng').faction,'wei');assert.equal(h(s,'liufeng').city,'hanzhong');
+ h(s,'r018_020').loyalty=25;
+ for(const v of G.activeHeroes(s))if(v.id!=='r018_020')v.loyalty=100;
+ let r=rolls([.99,0],()=>G.aiRecruitMission(s,'wei'));assert(r?.won);assert.equal(h(s,'r018_020').faction,'wei');assert.equal(h(s,'r018_020').city,'hanzhong');
  assert.equal(enemy.lastActTurn,s.turn);assert(G.validSave(s));
 }
  // Old saves without new fields migrate.

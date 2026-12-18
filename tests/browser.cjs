@@ -60,10 +60,10 @@ const server=http.createServer((req,res)=>{
   const allies=b.units.filter(u=>u.side==='ally'),enemies=b.units.filter(u=>u.side==='enemy');
   allies.forEach((u,i)=>{u.hp=u.maxHp;u.x=1;u.y=i;u.done=i!==0;u.moved=false;});
   allies[0].range=[1,1];allies[0].atk=1000;
-  enemies.forEach((u,i)=>{u.hp=u.maxHp;u.x=i===0?2:10;u.y=i;u.done=false;});
+  enemies.forEach((u,i)=>{u.hp=u.maxHp;u.x=i===0?2:b.w-1;u.y=i;u.done=false;});
   await write(s);
   await click('battle-mode','attack');
-  const hit=async(x,y)=>{let rect=await page.locator('#battleCanvas').boundingBox();await page.mouse.click(rect.x+(x+.5)*rect.width/12,rect.y+(y+.5)*rect.height/9);};
+  const hit=async(x,y)=>{let rect=await page.locator('#battleCanvas').boundingBox();await page.mouse.click(rect.x+(x+.5)*rect.width/b.w,rect.y+(y+.5)*rect.height/b.h);};
   await hit(2,0);
   await page.waitForFunction(k=>{const b=JSON.parse(localStorage.getItem(k)).battle;return b?.phase==='enemy'||b?.turn===4;},key);
   await page.waitForFunction(k=>{const b=JSON.parse(localStorage.getItem(k)).battle;return b?.phase==='player'&&b.turn===4;},key);
@@ -80,8 +80,8 @@ const server=http.createServer((req,res)=>{
   await click('show-party');assert.match(await page.locator('#modalBody').innerText(),/행동력 0\/1/);await click('close');
   await click('manage-recruit','chengdu');
   await page.locator('[data-actor-city="chengdu"]').selectOption('mifang');
-  assert.match(await page.locator('[data-act="recruit"][data-value="liufeng"]').innerText(),/%/);
-  await click('recruit','liufeng');
+  assert.match(await page.locator('[data-act="recruit"][data-value="r018_020"]').innerText(),/%/);
+  await click('recruit','r018_020');
   assert.match(await page.locator('#modalBody').innerText(),/등용 성공률/);
   await click('confirm');
   assert.match(await page.locator('#modalBody').innerText(),/YES · 등용 성공|NO · 등용 거절/);
