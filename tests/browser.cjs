@@ -27,13 +27,26 @@ const server=http.createServer((req,res)=>{
   const write=async s=>{await page.evaluate(([k,s])=>localStorage.setItem(k,JSON.stringify(s)),[key,s]);await page.reload();};
   const click=async(act,v)=>page.locator('[data-act="'+act+'"]'+(v!==undefined?'[data-value="'+v+'"]':'')).first().click();
   await page.goto(url);await click('start');
-  await click('help');
+  for(const viewport of [{width:390,height:720},{width:800,height:360},{width:1280,height:900}]){
+   await page.setViewportSize(viewport);
+   assert.equal(await page.locator('.map-pin').count(),21);
+   assert(await page.locator('.map-scroll').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+   const map=await page.locator('#worldCanvas').boundingBox();
+   assert(map.x>=0&&map.y>=0&&map.x+map.width<=viewport.width+1&&map.y+map.height<=viewport.height+1);
+  }
+  await click('menu');await click('help');
   assert.equal(await page.locator('.help-class').count(),9);
   assert.match(await page.locator('#modalBody').innerText(),/적군 턴을 자동 진행/);
   assert.match(await page.locator('#modalBody').innerText(),/궁병/);
   await page.getByRole('button',{name:'알겠습니다'}).click();
   for(const icon of ['favicon.ico','favicon.png','apple-touch-icon.png'])assert.equal((await page.request.get(url+'/'+icon)).status(),200);
   await click('hunt');await click('start-hunt','1');
+  for(const viewport of [{width:390,height:720},{width:800,height:360},{width:1280,height:900}]){
+   await page.setViewportSize(viewport);
+   const board=await page.locator('#battleCanvas').boundingBox(),wait=await page.locator('[data-act=wait]').boundingBox();
+   assert(board.x>=0&&board.y>=0&&board.x+board.width<=viewport.width+1&&board.y+board.height<=viewport.height+1);
+   assert(wait.y+wait.height<=viewport.height+1);
+  }
   const initial=await state();const n=initial.battle.units.filter(u=>u.side==='ally'&&u.hp>0).length;
   for(let i=0;i<n;i++)await click('wait');
   await page.waitForFunction(k=>{const b=JSON.parse(localStorage.getItem(k)).battle;return b?.phase==='enemy'||b?.turn===2;},key);
@@ -64,8 +77,8 @@ const server=http.createServer((req,res)=>{
   assert.equal((await state()).hunts,1);
   await page.getByRole('button',{name:'천하 지도로'}).click();
   assert(await page.locator('[data-act="hunt"]').isDisabled());
-  assert.match(await page.locator('#app').innerText(),/행동력 0\/1/);
-  await click('manage','chengdu');
+  await click('show-party');assert.match(await page.locator('#modalBody').innerText(),/행동력 0\/1/);await click('close');
+  await click('manage-recruit','chengdu');
   await page.locator('[data-actor-city="chengdu"]').selectOption('mifang');
   assert.match(await page.locator('[data-act="recruit"][data-value="liufeng"]').innerText(),/%/);
   await click('recruit','liufeng');
@@ -75,10 +88,10 @@ const server=http.createServer((req,res)=>{
   await page.getByRole('button',{name:'확인',exact:true}).click();
   assert.equal((await state()).heroes.find(h=>h.id==='mifang').lastActTurn,(await state()).turn);
   await click('next');
-  await click('open-map');
+  await page.locator('[data-tab=map]').click();
   assert(!(await page.locator('[data-act="hunt"]').isDisabled()));
   // Mobile guide remains readable and fits horizontally.
-  await page.setViewportSize({width:390,height:844});await click('help');
+  await page.setViewportSize({width:390,height:844});await click('menu');await click('help');
   assert(await page.locator('#modalBody').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   assert.deepEqual(errors,[]);
   console.log('Browser tests passed: favicon, help, automatic wait/attack, old saves, monthly actions, recruitment, mobile guide');

@@ -57,14 +57,14 @@ async function until(test){for(let i=0;i<250;i++){if(test())return;await new Pro
  assert.match(h.node('app').innerHTML,/행동력 0\/1/);
  let spare=h.G.readyHeroes(h.state())[0];assert(spare);h.click('party',spare.id);h.click('hunt');h.click('start-hunt','1');assert.equal(h.state().battle.units.filter(u=>u.side==='ally').length,1);
  // Fresh game: select an explicit recruiter before attempting an offer.
- let city=boot();city.click('start');city.click('manage','chengdu');city.click('recruit','liufeng');assert.match(city.node('toast').textContent,/담당 장수/);
+ let city=boot();city.click('start');city.click('manage-recruit','chengdu');city.click('recruit','liufeng');assert.match(city.node('toast').textContent,/담당 장수/);
  city.change('chengdu','liubei');city.click('recruit','liufeng');assert.match(city.modal(),/유비.*매력 95.*유봉/);city.click('confirm');
  assert.match(city.modal(),/YES · 등용 성공|NO · 등용 거절/);
  assert.equal(city.G.actionPoints(city.state(),city.G.hero(city.state(),'liubei')),0);
  assert.equal(city.state().gold,1020);
  // City census and two distinct mission actors; deterministic scout/recruit rolls.
  let seq=[.99,.99,0],exp=boot(null,()=>seq.shift()??.99);exp.click('start');
- assert.match(exp.node('app').innerHTML,/pin-count/);assert.match(exp.node('app').innerHTML,/HP/);
+ assert.equal((exp.node('app').innerHTML.match(/data-act="select-city"/g)||[]).length,21);assert.match(exp.node('app').innerHTML,/pin-count/);exp.click('show-party');assert.match(exp.modal(),/HP/);exp.click('close');
  exp.click('city-overview');assert.equal((exp.modal().match(/class="city-overview-line"/g)||[]).length,21);
  exp.click('inspect-city','hanzhong');assert.match(exp.node('app').innerHTML,/미정찰/);
  exp.click('mission','hanzhong');assert.match(exp.modal(),/정찰 후 등용/);
@@ -76,10 +76,10 @@ async function until(test){for(let i=0;i<250;i++){if(test())return;await new Pro
  // A separate mission can capture the chosen officer and expose the ransom button.
  let cap=boot(null,()=>0);cap.click('start');cap.click('mission','hanzhong');cap.missionChange('liubei');cap.click('mission-attempt','scout|hanzhong');cap.click('confirm');
  assert.match(cap.modal(),/관문에 잡힘/);assert.equal(cap.state().heroes.find(h=>h.id==='liubei').capturedBy,'neutral');
- cap.click('inspect-city','chengdu');assert.match(cap.node('app').innerHTML,/구출 300/);
+ cap.click('inspect-city','chengdu');cap.click('prisoner-list');assert.match(cap.modal(),/구출 300/);
  cap.click('ransom','liubei');cap.click('confirm');assert.equal(cap.state().heroes.find(h=>h.id==='liubei').capturedBy,null);
  // 006: enter an allocation and train with a specifically chosen available officer.
- const military=boot();military.click('start');military.click('manage','chengdu');
+ const military=boot();military.click('start');military.click('manage','chengdu');military.click('city-view','army');
  assert.match(military.node('app').innerHTML,/병력 모집 · 군사 훈련/);
  assert.match(military.node('app').innerHTML,/군사 훈련도/);
  assert.match(military.node('app').innerHTML,/175명/);
@@ -94,7 +94,7 @@ async function until(test){for(let i=0;i<250;i++){if(test())return;await new Pro
  assert(!military.state().party.includes('liubei'));
  assert.match(military.node('app').innerHTML,/군사 훈련/);
  military.click('open-map');military.click('hunt');military.click('start-hunt','1');
- assert.match(military.node('battleSide').innerHTML,/병력/);assert.match(military.node('battleSide').innerHTML,/훈련/);
+ assert.match(military.node('battleSide').innerHTML,/병력/);assert.match(military.node('battleSide').innerHTML,/battle-chip/);military.click('battle-log');assert.match(military.modal(),/전투 기록/);military.click('close');assert.match(military.node('battleSide').innerHTML,/훈련/);
  // Verify class ranges exactly match actual target validation in all directions.
  for(const [cls,c] of Object.entries(h.D.classes)){
   const a={...c,id:'a',side:'ally',x:0,y:0,hp:10};const skill=h.G.skillRange(a);
