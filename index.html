@@ -7,7 +7,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
 <link rel="shortcut icon" href="favicon.ico">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<meta name="game-build" content="027">
+<meta name="game-build" content="029">
 </head>
 <body>
 <header class="topbar game-hud" id="topbar">
@@ -27,7 +27,7 @@
 <script id="gameBootstrap">
 (() => {
  'use strict';
- const BUILD='027';
+ const BUILD='029';
  // ASSET_MANIFEST_BEGIN
  const assets = [
   {
@@ -40,11 +40,11 @@
   },
   {
     "path": "js/data.js",
-    "sha256": "sha256-DOp64yZM8PFVBn6oWjZZtapu1VIie2FtaeuuQBSeRn4="
+    "sha256": "sha256-pMUn2nqJf3YwOAimJYNR4zI+eV+x3S8JoZNGQCorvCU="
   },
   {
     "path": "js/game.js",
-    "sha256": "sha256-Ixwa/aVwUC4JgRUdfGKOBrx8RpGMRJw63NzZn02minc="
+    "sha256": "sha256-gac0R+uFidMJFOxwmnDhpB8pzymJ5xIv14OzTui2kGM="
   },
   {
     "path": "js/map.js",
@@ -52,11 +52,11 @@
   },
   {
     "path": "js/battle.js",
-    "sha256": "sha256-ApuAE1oanrvka5IdQU31jjGpLgHUQhGMcOdtDCd2F3M="
+    "sha256": "sha256-fEIXL5oVg2Twmfv6OkV5j+m1QqQTX4iL4eKfLeQFs+g="
   },
   {
     "path": "js/ui.js",
-    "sha256": "sha256-o+mz/pV+1LrnBmawAXx6IGeOCkYnEUZ2PCWPGshJhrQ="
+    "sha256": "sha256-PFoy5+IGjoxrTmLyU053mSbND28VC+QkvcWVaBGg8K8="
   }
 ];
  // ASSET_MANIFEST_END
@@ -69,7 +69,7 @@
   app.removeAttribute('aria-busy');app.textContent='';
   const block=document.createElement('div');block.className='boot-status error';block.setAttribute('role','alert');
   const heading=document.createElement('b');heading.textContent='게임 파일 버전 불일치 또는 다운로드 실패';
-  const msg=document.createElement('div');msg.textContent=path+' · 027 설치 파일과 일치하지 않습니다. 제목 옆 휴지통을 눌러 다시 확인하세요. 계속되면 최신 파일을 GitHub에 덮어쓰세요. 기존 저장은 삭제되지 않습니다.';
+  const msg=document.createElement('div');msg.textContent=path+' · 029 설치 파일과 일치하지 않습니다. 제목 옆 휴지통을 눌러 다시 확인하세요. 계속되면 최신 파일을 GitHub에 덮어쓰세요. 기존 저장은 삭제되지 않습니다.';
   block.append(heading,msg);app.append(block);
  };
  const load=entry=>new Promise((resolve,reject)=>{
