@@ -25,8 +25,8 @@ function prisoner(s,id='xunyu'){const v=h(s,id);for(const x of s.cities)if(x.gov
 {
  const s=fresh(),city=c(s,'chengdu'),actor=h(s,'liubei');
  const farm=G.upgradeCost(city,'farm',actor),trade=G.upgradeCost(city,'trade',actor),wall=G.upgradeCost(city,'wall',actor),barracks=G.upgradeCost(city,'barracks',actor);
- assert(farm.food>0&&farm.wood>0&&!farm.iron);assert(trade.gold>0&&trade.iron>0&&!trade.food&&!trade.wood);assert(wall.wood>0&&wall.iron>0&&!wall.food);assert(Object.values(barracks).every(v=>v>0));
- const before={gold:s.gold,food:s.food,wood:s.wood,iron:s.iron};G.upgrade(s,city.id,'farm',actor.id);for(const k of Object.keys(before))assert.equal(s[k],before[k]-farm[k]);
+ assert(farm.gold>0&&farm.food>0);assert(trade.gold>0&&!trade.food);assert(wall.gold>0&&wall.food>0);assert(Object.values(barracks).every(v=>v>0));for(const cost of [farm,trade,wall,barracks])assert.deepEqual(Object.keys(cost),['gold','food']);
+ const before={gold:s.gold,food:s.food};G.upgrade(s,city.id,'farm',actor.id);for(const k of Object.keys(before))assert.equal(s[k],before[k]-farm[k]);
  assert.deepEqual(s.expenses,farm);G.nextTurn(s);assert.deepEqual(s.monthReport.previousExpenses,farm);assert(G.validSave(s));
  const normal=G.income(s);let old=city.loyalty;city.loyalty=40;assert(G.income(s).food<normal.food);const low=G.draftAmount(city);city.loyalty=old;assert(G.draftAmount(city)>low);
 }
@@ -68,7 +68,7 @@ function defense(level){
 }
 {
  const s=fresh();for(const v of s.heroes){delete v.history;delete v.lastPrisonerAttempt;}delete s.monthReport;delete s.expenses;
- assert(G.validSave(s));G.normalizeSave(s);assert(G.validSave(s));assert.deepEqual(s.expenses,{gold:0,food:0,wood:0,iron:0});
+ assert(G.validSave(s));G.normalizeSave(s);assert(G.validSave(s));assert.deepEqual(s.expenses,{gold:0,food:0});
 }
 // Actual UI events, using an isolated storage and DOM adapter (no browser binary required).
 function boot(seed,random=.5){

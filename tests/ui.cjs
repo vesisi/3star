@@ -57,11 +57,11 @@ async function until(test){for(let i=0;i<250;i++){if(test())return;await new Pro
  assert.match(h.modal(),/행동력 0\/1/);
  let spare=h.G.readyHeroes(h.state())[0];assert(spare);h.click('dispatch-toggle',spare.id);h.click('dispatch-execute');assert.equal(h.state().battle.units.filter(u=>u.side==='ally').length,1);
  // Fresh game: select an explicit recruiter before attempting an offer.
- let city=boot();city.click('start');city.click('manage-recruit','chengdu');city.click('recruit','r018_020');assert.match(city.node('toast').textContent,/담당 장수/);
+ let city=boot();city.click('start');const recruitGold=city.state().gold;assert.equal((city.node('resourceBar').innerHTML.match(/class="resource"/g)||[]).length,2);assert.doesNotMatch(city.node('resourceBar').innerHTML,/목재|title="철"/);city.click('finance');assert.doesNotMatch(city.modal(),/목재|>철</);city.click('close');city.click('manage-recruit','chengdu');city.click('recruit','r018_020');assert.match(city.node('toast').textContent,/담당 장수/);
  city.change('chengdu','liubei');city.click('recruit','r018_020');assert.match(city.modal(),/유비.*매력 95.*허유/);city.click('confirm');
  assert.match(city.modal(),/YES · 등용 성공|NO · 등용 거절/);
  assert.equal(city.G.actionPoints(city.state(),city.G.hero(city.state(),'liubei')),0);
- assert.equal(city.state().gold,1100);
+ assert.equal(city.state().gold,recruitGold-100);
  // City census and two distinct mission actors; deterministic scout/recruit rolls.
  let seq=[.99,.99,0],exp=boot(null,()=>seq.shift()??.99);exp.click('start');
  assert.equal((exp.node('app').innerHTML.match(/data-act="select-city"/g)||[]).length,21);assert.match(exp.node('app').innerHTML,/pin-count/);exp.click('hunt','chengdu');assert.match(exp.modal(),/HP/);exp.click('close');
