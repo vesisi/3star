@@ -49,5 +49,5 @@ function mount(el,battle,select,action,onClick){if(raf)cancelAnimationFrame(raf)
 function update(select,action){selected=select;mode=action;}
 function play(id,kind,duration=380,from){anim[id]={kind,start:performance.now(),duration,from};}
 function stop(){if(raf)cancelAnimationFrame(raf);raf=0;canvas=null;b=null;terrainCanvas=null;anim={};}
-return {build:'027',mount,update,play,stop};
+return {build:'029',mount,update,play,stop};
 })();
