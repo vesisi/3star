@@ -537,3 +537,70 @@ dialog .help-class-top .sprite-icon{width:30px;height:30px}
  .game-hud .brand-group{gap:2px}
  .game-hud .refresh-assets{width:23px;height:26px}
 }
+
+/* 031: compact responsive management and tactical feedback */
+#app.mode-menu .city-screen .cards{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+#app.mode-menu .building-compact{display:grid;grid-template-columns:minmax(105px,.9fr) minmax(0,1.4fr);align-items:center;padding:5px 7px;gap:6px}
+.building-label{min-width:0;display:flex;flex-direction:column;gap:1px}
+.building-label small{font-size:10px;color:var(--muted);line-height:1.2}
+#app.mode-menu .building-compact button{margin:0;min-height:32px;white-space:normal;font-size:11px;line-height:1.25;padding:4px}
+#app.mode-menu .hero-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px}
+.hero-filters{display:flex;gap:4px;min-width:0}
+.hero-filters select{min-width:0;max-width:112px;font-size:11px;padding:3px;min-height:30px}
+.hero-bulk-actions{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.hero-bulk-actions button{min-width:0;min-height:30px;font-size:10px;white-space:normal;padding:3px}
+#app.mode-menu .hero-list{max-height:clamp(112px,28dvh,235px)}
+#app.mode-menu .hero-card{grid-template-columns:27px minmax(0,1fr);min-height:42px;gap:4px}
+.hero-name-row{display:flex;align-items:center;justify-content:space-between;gap:3px;min-width:0}
+.hero-name-row>b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.hero-name-row .tag{font-size:9px;padding:2px 3px;white-space:nowrap;flex:none;margin:0}
+.hero-fold-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;align-items:start}
+#app.mode-menu .hero-fold-grid>.info-fold{margin:0;min-width:0}
+.hero-fold-grid>.info-fold[open]{grid-column:1/-1}
+#app.mode-menu .hero-fold-grid>.info-fold>summary{font-size:11px;line-height:1.2;min-height:27px;overflow-wrap:anywhere}
+.dip-actor .actor-picker{padding:5px 6px;margin:0 0 6px}
+.dip-actor .form-label{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:12px}
+.dip-actor select{flex:1;min-width:0;min-height:31px;padding:4px}
+.dip-actor .subtle{font-size:10px}
+#app.mode-menu .dip-compact{display:grid;gap:4px;padding:6px}
+.dip-heading,.dip-relation{display:flex;gap:6px;align-items:center}
+.dip-heading b{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px}
+.dip-heading .subtle,.dip-relation{font-size:11px}
+#app.mode-menu .dip-relation .progress{flex:1;margin:0;min-width:35px;height:7px}
+.dip-relation span{white-space:nowrap}
+.dip-actions{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+#app.mode-menu .dip-actions button{padding:3px 1px;min-height:30px;font-size:10px;line-height:1.2}
+.fallen-factions summary{font-size:11px}
+.prisoner-card{display:grid;gap:5px;padding:7px;border:1px solid var(--line);background:#16272e;border-radius:5px;margin-bottom:5px}
+.prisoner-head{display:grid;grid-template-columns:27px minmax(0,1fr) auto;gap:5px;align-items:center}
+.prisoner-head .sprite-icon{width:27px;height:27px}
+.prisoner-head small{display:block;color:var(--muted);font-size:10px}
+.prisoner-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.prisoner-actions button{min-height:32px;white-space:normal}
+.finance-table{display:grid;gap:2px;margin:4px 0 8px}
+.finance-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;gap:4px;padding:5px 4px;background:#17272d;border-radius:3px;font-size:12px;text-align:right}
+.finance-row>:first-child{text-align:left}
+.finance-heading{color:var(--muted);font-size:11px}
+.map-pin.risk-raid .pin-name{box-shadow:0 0 0 2px #e67852}
+.map-pin.risk-empty .pin-name{box-shadow:0 0 0 1px #f3d584}
+.map-pin.risk-weak .pin-name{box-shadow:0 0 0 1px #e9ab6c}
+.pin-warning{color:#ffe195;font-size:11px;margin-left:2px;font-weight:bold}
+.risk-raid .pin-warning{color:#ffad87}
+.risk-key{color:#e6be8d;white-space:nowrap}
+.risk-alert{font-size:11px;padding:4px 5px;border:1px solid #8c6743;border-radius:4px;color:#f8d69e;background:#4a3628}
+.wide-battle .battle-controls{grid-template-columns:repeat(3,minmax(0,1fr))}
+.wide-battle .battle-controls button.undo-move:not(:disabled){background:#2f685d;color:#dff8e9;border-color:#6fa997}
+@media(orientation:portrait) and (max-width:700px){
+ #app.mode-menu .hero-card{grid-template-columns:23px minmax(0,1fr);min-height:43px}
+ #app.mode-menu .hero-card .hero-name-row .tag{font-size:8px;padding:1px 2px}
+ #app.mode-menu .hero-card .sprite-icon{width:23px;height:23px}
+ .wide-battle .battle-controls{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+ .wide-battle .battle-controls button{min-height:32px;font-size:10px}
+}
+@media(max-width:350px){
+ .hero-filters select{max-width:85px}
+ #app.mode-menu .hero-toolbar{grid-template-columns:1fr}
+ .hero-bulk-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .hero-name-row{flex-wrap:wrap;justify-content:flex-start}
+ .dip-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
