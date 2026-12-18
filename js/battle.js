@@ -1,6 +1,6 @@
 window.Tactics=(()=>{
 const G=window.Game, D=window.DB;
-const tile=65;let terrainCanvas=null,canvas=null,ctx=null,b=null,selected=null,mode='move',raf=0,clicker=null,anim={},last=0,cache={};
+const tile=65;let terrainCanvas=null,canvas=null,ctx=null,b=null,selected=null,mode='move',previewId=null,hover=null,raf=0,clicker=null,anim={},last=0,cache={};
 for(const [slug,moves] of Object.entries(window.SPRITES)){cache[slug]={};for(const [key,v] of Object.entries(moves)){let im=new Image();im.src=v.src;cache[slug][key]={im,frames:v.frames};}}
 const color={grass:'#718555',forest:'#526a45',hill:'#89845d',rock:'#69716c',water:'#426f80',road:'#aa9b70',stone:'#858e84',wall:'#67746c',fort:'#a6966b'};
 function randomAt(x,y,n){let f=Math.sin(x*142.41+y*93.19+n*38.4)*43758.5453;return f-Math.floor(f);}
@@ -25,13 +25,22 @@ function draw(timestamp){if(!canvas||!canvas.isConnected||!b){raf=0;return;}last
     c.fillStyle=friendly?'#75f1ad35':'#f16c5244';c.fillRect(x*tile+2,y*tile+2,tile-4,tile-4);
     c.strokeStyle=friendly?'#a6ffcc88':'#ffd0aa88';c.lineWidth=1;c.strokeRect(x*tile+3,y*tile+3,tile-6,tile-6);
    }
-   for(const t of G.living(b))if(mode==='attack'?G.canAttack(u,t):G.canSkill(u,t,mode)){
-    c.fillStyle=t.side==='ally'?'#75f1ad88':'#f16c5299';c.fillRect(t.x*tile+2,t.y*tile+2,tile-4,tile-4);
+   const valid=G.living(b).filter(t=>mode==='attack'?G.canAttack(u,t):G.canSkill(u,t,mode));
+   // Outline every possible effect cell, then emphasize the selected/hovered center's exact area.
+   if(spec.area>0){
+    const areaKeys=new Set(valid.flatMap(t=>G.skillAreaCells(b,t,spec).map(p=>p.x+','+p.y)));
+    for(const key of areaKeys){const [x,y]=key.split(',').map(Number);c.fillStyle=friendly?'#79db9b30':'#d95a4830';c.fillRect(x*tile+5,y*tile+5,tile-10,tile-10);c.strokeStyle=friendly?'#98e7be':'#f6b17c';c.strokeRect(x*tile+5,y*tile+5,tile-10,tile-10);}
+    const center=valid.find(t=>t.id===previewId)||valid.find(t=>hover&&t.x===hover.x&&t.y===hover.y);
+    if(center)for(const p of G.skillAreaCells(b,center,spec)){c.fillStyle=friendly?'#64f1af88':'#ec624c88';c.fillRect(p.x*tile+2,p.y*tile+2,tile-4,tile-4);c.strokeStyle=friendly?'#c3ffe0':'#ffdb8f';c.lineWidth=3;c.strokeRect(p.x*tile+3,p.y*tile+3,tile-6,tile-6);}
+   }
+   for(const t of valid){
+    c.fillStyle=t.side==='ally'?'#75f1ad66':'#f16c5266';c.fillRect(t.x*tile+2,t.y*tile+2,tile-4,tile-4);
     c.strokeStyle=t.side==='ally'?'#a6ffcc':'#ffd0aa';c.lineWidth=3;c.strokeRect(t.x*tile+3,t.y*tile+3,tile-6,tile-6);
    }
   }
  }
  }
+ if(u&&G.canUndoMove(b,u)){const p=u.moveFrom;c.strokeStyle='#ffdf8c';c.lineWidth=3;c.strokeRect(p.x*tile+5,p.y*tile+5,tile-10,tile-10);c.fillStyle='#ffdf8c';c.font='bold 18px system-ui';c.textAlign='center';c.fillText('↶',p.x*tile+tile/2,p.y*tile+tile/2);}
  let units=b.units.filter(v=>v.hp>0||anim[v.id]?.kind==='death').sort((a,b)=>a.y-b.y);
  for(const v of units){
  let a=anim[v.id],active=a&&timestamp-a.start<a.duration;if(a&&!active){delete anim[v.id];a=null;if(v.hp<=0)continue;}let x=v.x,y=v.y;if(active&&a.kind==='walk'){let f=Math.max(0,Math.min(1,(timestamp-a.start)/a.duration));x=a.from.x+(v.x-a.from.x)*f;y=a.from.y+(v.y-a.from.y)*f;}let px=x*tile+tile/2,py=y*tile+tile*.78;
@@ -45,9 +54,9 @@ function draw(timestamp){if(!canvas||!canvas.isConnected||!b){raf=0;return;}last
  }
  raf=requestAnimationFrame(draw);
 }
-function mount(el,battle,select,action,onClick){if(raf)cancelAnimationFrame(raf);canvas=el;ctx=canvas.getContext('2d');b=battle;canvas.width=b.w*tile;canvas.height=b.h*tile;ctx.imageSmoothingEnabled=false;terrainCanvas=document.createElement('canvas');terrainCanvas.width=canvas.width;terrainCanvas.height=canvas.height;const liveCtx=ctx;ctx=terrainCanvas.getContext('2d');drawTerrain();ctx=liveCtx;selected=select;mode=action;clicker=onClick;canvas.onclick=e=>{const r=canvas.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)*b.w/r.width),y=Math.floor((e.clientY-r.top)*b.h/r.height);if(x>=0&&y>=0&&x<b.w&&y<b.h)clicker(x,y);};raf=requestAnimationFrame(draw);}
-function update(select,action){selected=select;mode=action;}
+function mount(el,battle,select,action,onClick){if(raf)cancelAnimationFrame(raf);canvas=el;ctx=canvas.getContext('2d');b=battle;canvas.width=b.w*tile;canvas.height=b.h*tile;ctx.imageSmoothingEnabled=false;terrainCanvas=document.createElement('canvas');terrainCanvas.width=canvas.width;terrainCanvas.height=canvas.height;const liveCtx=ctx;ctx=terrainCanvas.getContext('2d');drawTerrain();ctx=liveCtx;selected=select;mode=action;previewId=null;hover=null;clicker=onClick;canvas.onpointermove=e=>{const r=canvas.getBoundingClientRect();hover={x:Math.floor((e.clientX-r.left)*b.w/r.width),y:Math.floor((e.clientY-r.top)*b.h/r.height)};};canvas.onpointerleave=()=>{hover=null;};canvas.onclick=e=>{const r=canvas.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)*b.w/r.width),y=Math.floor((e.clientY-r.top)*b.h/r.height);if(x>=0&&y>=0&&x<b.w&&y<b.h)clicker(x,y);};raf=requestAnimationFrame(draw);}
+function update(select,action,preview=null){if(select!==selected||action!==mode)hover=null;selected=select;mode=action;previewId=preview;}
 function play(id,kind,duration=380,from){anim[id]={kind,start:performance.now(),duration,from};}
-function stop(){if(raf)cancelAnimationFrame(raf);raf=0;canvas=null;b=null;terrainCanvas=null;anim={};}
-return {build:'029',mount,update,play,stop};
+function stop(){if(raf)cancelAnimationFrame(raf);raf=0;canvas=null;b=null;terrainCanvas=null;anim={};previewId=null;hover=null;}
+return {build:'031',mount,update,play,stop};
 })();

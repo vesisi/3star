@@ -489,5 +489,5 @@ const classUltimates={
 };
 const specials=Object.fromEntries(Object.entries(specialsByName).filter(([n])=>idOf(n)).map(([n,v])=>[idOf(n),v]));
 // Preserve 020's roster and historical-era schedule; relationship events only operate on appeared officers.
-return {build:'029',factions,cities,roads,classes,people,legacyPeopleCount,items,monsters,families,oaths,recommendations,specials,classUltimates};
+return {build:'031',factions,cities,roads,classes,people,legacyPeopleCount,items,monsters,families,oaths,recommendations,specials,classUltimates};
 })();
