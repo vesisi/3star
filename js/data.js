@@ -408,6 +408,21 @@ const extraPeople = [
 ].map(([id,name,faction,cls,war,intel,charm,city])=>({id,name,faction,cls,war,intel,charm,city}));
 const legacyPeopleCount=people.length;
 people.push(...extraPeople);
+// Original game balance: stagger the 378 unaffiliated officers over five decades.
+// Famous later-era officers are manually anchored; fictional officers fill the remaining slots.
+const hash=id=>Array.from(id).reduce((n,c)=>(Math.imul(n,31)+c.charCodeAt(0))>>>0,17);
+const eras=[70,85,85,80,58], anchors={zhugeliang:1,pangtong:1,luxun:1,jiangwei:3,liufeng:1,sunshang:1,zhurong:3,menghuo:3};
+const anchorGroups={
+ 1:[5,7,26,27,29,43,44,68,70,77,78,80,93,94,101,102,107,114,116,117,133,134,135,140,142,147,148,150,165,166,167,170,172,176,177,179,185,186,187,189,192,193],
+ 2:[21,23,24,25,28,46,54,55,57,66,69,73,75,79,84,85,86,103,112,137,145,146,153,155,178,188,194,195,211,215],
+ 3:[10,12,13,36,37,65,74,87,100,111,151,152,154,191,196,204,209,249,250,251,252,253,254,255,256],
+ 4:[11,45,104,105,108,109,110,143,144,157,158,190,197,198,210]
+};
+for(const [era,ids] of Object.entries(anchorGroups))for(const n of ids)anchors['r018_'+String(n).padStart(3,'0')]=Number(era);
+const buckets=eras.map(()=>[]),unassigned=people.filter(h=>h.faction==='free'&&anchors[h.id]===undefined).sort((a,b)=>Number(a.id.startsWith('f018'))-Number(b.id.startsWith('f018'))||hash(a.id)-hash(b.id));
+for(const h of people)if(anchors[h.id]!==undefined)buckets[anchors[h.id]].push(h);
+for(const c of cities){const starters=unassigned.filter(h=>h.city===c.id).slice(0,2);for(const h of starters){h.arrival=1;buckets[0].push(h);unassigned.splice(unassigned.indexOf(h),1);}}
+for(let e=0;e<eras.length;e++){while(buckets[e].length<eras[e])buckets[e].push(unassigned.shift());for(const h of buckets[e]){h.arrival??=1+e*120+(e===0?1+hash(h.id+'month')%119:hash(h.id+'month')%120);h.rumor=h.arrival>1&&hash(h.id+'rumor')%3===0;}}
 const items = [
  {id:'iron',name:'철검',type:'weapon',atk:5,cost:140,icon:'⚔',desc:'공격 +5'},
  {id:'axe',name:'전투도끼',type:'weapon',atk:9,cost:290,icon:'🪓',desc:'공격 +9'},
@@ -418,7 +433,9 @@ const items = [
  {id:'horse',name:'준마',type:'horse',move:1,cost:220,icon:'🐎',desc:'이동 +1'},
  {id:'redhorse',name:'적운마',type:'horse',move:2,cost:670,icon:'🐎',desc:'이동 +2'},
  {id:'talisman',name:'청옥패',type:'relic',mp:15,cost:200,icon:'◆',desc:'기력 +15'},
- {id:'jade',name:'용문옥',type:'relic',hp:25,cost:420,icon:'◆',desc:'체력 +25'}
+ {id:'jade',name:'용문옥',type:'relic',hp:25,cost:420,icon:'◆',desc:'체력 +25'},
+ {id:'hp_potion',name:'회복약',type:'consumable',healHp:50,cost:50,icon:'✚',desc:'HP 50 회복'},
+ {id:'mp_potion',name:'기력약',type:'consumable',healMp:30,cost:30,icon:'✦',desc:'MP 30 회복'}
 ];
 const monsters = {
  slime:['슬라임','slime',3,1,43,12,2],bandit:['산적','orc',4,1,66,17,4],
