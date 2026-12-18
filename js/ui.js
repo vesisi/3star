@@ -1,0 +1,261 @@
+(() => {
+'use strict';
+const D=window.DB,G=window.Game,T=window.Tactics,A=document.getElementById('app'),M=document.getElementById('modal'),MB=document.getElementById('modalBody'),KEY='3star_001_save_v1';
+const $=id=>document.getElementById(id);
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Math.round(n).toLocaleString('ko-KR');
+const ic=(slug,extra='')=>'<img class="sprite-icon '+extra+'" src="assets/sprites/'+esc(slug)+'/icon.png" alt="">';
+let s=null,tab='map',chosenCity=null,chosenHero=null,chosenFaction='shu',battleSel=null,battleMode='move',locked=false,toastTimer=0,confirmFn=null,boot=false;
+try{const saved=JSON.parse(localStorage.getItem(KEY));if(G.validSave(saved))s=G.normalizeSave(saved);}catch{}
+if(!s){s=G.newGame('shu');boot=true;}
+chosenCity=s.location;chosenHero=G.localHeroes(s)[0]?.id||G.activeHeroes(s)[0]?.id;
+function toast(msg,error=false){let t=$('toast');t.textContent=msg;t.className='show'+(error?' error':'');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.className='',3300);}
+function save(announce=false){try{localStorage.setItem(KEY,JSON.stringify(s));if(announce)toast('현재 진행을 브라우저에 저장했습니다.');}catch{if(announce)toast('저장 공간을 사용할 수 없습니다. 설정에서 JSON 백업을 내려받으세요.',true);}}
+function stateChange(fn,msg){if(s.battle)throw Error('전투가 끝난 후 실행할 수 있습니다.');if(s.status!=='playing')throw Error('게임을 새로 시작하세요.');fn();save();render();if(msg)toast(msg);}
+function panel(title,body,other=''){return '<section class="panel"><div class="panel-head"><h2>'+title+'</h2>'+other+'</div><div class="panel-body">'+body+'</div></section>';}
+function button(label,act,value='',cls='',disabled=false,title=''){return '<button data-act="'+act+'" data-value="'+esc(value)+'" class="'+cls+'" '+(disabled?'disabled':'')+(title?' title="'+esc(title)+'"':'')+'>'+label+'</button>';}
+const actorByCity={};
+function actorId(cid){const id=actorByCity[cid];return G.readyHeroes(s,cid).some(h=>h.id===id)?id:'';}
+function actorPicker(cid,label='담당 장수'){
+ const list=G.readyHeroes(s,cid),id=actorId(cid);
+ return '<div class="actor-picker"><label class="form-label">'+label+'<select data-actor-city="'+esc(cid)+'" aria-label="'+label+'" '+(!list.length?'disabled':'')+'><option value="">'+(list.length?'장수를 선택하세요':'이번 달 행동 가능 장수 없음')+'</option>'+list.map(h=>'<option value="'+h.id+'" '+(id===h.id?'selected':'')+'>'+h.name+' · 매력 '+h.charm+' · 등용 '+G.recruitChance(h)+'%</option>').join('')+'</select></label><div class="subtle">행동 가능 '+list.length+'명 · 명령 1회당 행동력 1 소모</div></div>';
+}
+function selectedActor(cid){const id=actorId(cid);if(!id)throw Error('이번 달 행동할 담당 장수를 먼저 선택하세요.');return id;}
+function apText(h){if(h.capturedBy)return '포로';return G.actionPoints(s,h)?'행동력 1/1':'행동력 0/1'+(h.lastAction?' · '+h.lastAction:'');}
+function apTag(h){if(h.capturedBy)return tag('포로','bad');return tag(G.actionPoints(s,h)?'행동 가능':'행동 완료',G.actionPoints(s,h)?'ok':'bad');}
+function tag(label,cls=''){return '<span class="tag '+cls+'">'+esc(label)+'</span>';}
+function vitalBars(h,compact=false){
+ const v=G.vitals(h),line=(name,n,max,cls)=>'<div class="vital-line '+cls+'"><span>'+name+'</span><div class="progress '+cls+'"><i style="width:'+Math.round(100*n/max)+'%"></i></div><b>'+n+'/'+max+'</b></div>';
+ return '<div class="vital-bars '+(compact?'compact':'')+'">'+line('HP',v.hp,v.maxHp,'hp')+line('MP',v.mp,v.maxMp,'mp')+line('병력',h.troops||0,G.commandCapacity(h),'troops')+line('훈련',G.city(s,h.city)?.training??40,100,'training')+'</div>';
+}
+function militaryBars(data){
+ if(!data||data.training===undefined||data.assigned===undefined)return '<div class="subtle">병력 배정과 훈련도는 최신 정찰 후 확인할 수 있습니다.</div>';
+ const n=data.total??data.garrison,assigned=data.assigned,reserve=data.reserve??Math.max(0,n-assigned),training=data.training;
+ return '<div class="military-summary"><div class="split"><b>총병력</b><strong class="gold">'+fmt(n)+'명</strong></div><div class="military-numbers"><span>배정 <b>'+fmt(assigned)+'명</b></span><span>미배정 <b>'+fmt(reserve)+'명</b></span></div><div class="progress troops"><i style="width:'+(n?Math.round(100*assigned/n):0)+'%"></i></div><div class="split" style="margin-top:10px"><b>군사 훈련도</b><strong class="gold">'+training+'/100</strong></div><div class="progress training"><i style="width:'+training+'%"></i></div></div>';
+}
+function allocateEditor(h){
+ const max=G.commandCapacity(h),current=h.troops||0,reserve=G.reserveTroops(s,h.city),available=Math.min(max,current+reserve);
+ return '<div class="allocate-editor"><label for="troops-'+h.id+'">지휘 병력 '+fmt(current)+' / '+fmt(max)+'명</label><div class="row"><input class="troop-number" id="troops-'+h.id+'" type="number" inputmode="numeric" min="0" max="'+available+'" step="1" value="'+current+'" aria-label="'+esc(h.name)+' 배정 병력">'+button('배정','allocate',h.id,'small primary')+button('최대','allocate-max',h.id,'small',current===available)+button('해제','allocate-zero',h.id,'small',current===0)+'</div><div class="subtle">이 성의 미배정 '+fmt(reserve)+'명 · 최대 '+fmt(available)+'명 배정 가능 · 행동력 소모 없음</div></div>';
+}
+function loyaltyText(h){return '<span class="'+(h.loyalty>=90?'good':h.loyalty<70?'bad':'gold')+'">충성 '+h.loyalty+'</span>';}
+function cityCount(c){return G.stationed(s,c.id).length;}
+function cityRoster(c){
+ const info=G.knownIntel(s,c.id),own=c.owner===s.player;
+ if(!info)return '<div class="empty">미정찰 · 장수 이름과 충성도, 재야 장수는 정찰 후 공개됩니다.</div>';
+ const list=(label,arr,isFree=false)=>'<div class="roster-label">'+label+' <b>'+arr.length+'명</b></div>'+(arr.length?arr.map(h=>'<div class="roster-line">'+ic(D.classes[h.cls].sprite)+'<div><b>'+esc(h.name)+'</b><small>'+D.classes[h.cls].name+' · Lv.'+h.level+' · '+(isFree?'매력 '+h.charm:loyaltyText(h))+'</small><small>무력 '+h.war+' · 지력 '+h.intel+' · 매력 '+h.charm+'</small>'+(!isFree?'<small>병력 '+(h.troops===undefined?'?':fmt(h.troops)+'명')+' · 훈련 '+(info.training??'?')+'</small>':'')+'</div>'+(info.governor===h.id?tag('성주','goldtag'):'')+'</div>').join(''):'<div class="subtle">없음</div>');
+ return '<div class="subtle">'+(own?'실시간 현황':dateAt(info.turn)+' 정찰 기록 · '+(G.freshIntel(s,c.id)?'유효':'갱신 필요'))+'</div>'+list('소속 장수',info.officers)+list('재야 장수',info.free,true);
+}
+function prisonersHtml(){
+ const list=G.prisoners(s);
+ return list.length?list.map(h=>'<div class="party-card">'+ic(D.classes[h.cls].sprite)+'<div><b>'+esc(h.name)+'</b><small>'+esc(G.city(s,h.city)?.name)+' · '+(h.faction===s.player?'적에게 억류':'아군이 억류')+'</small></div>'+(h.faction===s.player?button('구출 300','ransom',h.id,'small',s.gold<300):button('석방','release',h.id,'small'))+'</div>').join(''):'<div class="empty">현재 포로가 없습니다.</div>';
+}
+function stat(label,value){return '<div class="stat"><small>'+label+'</small><b>'+value+'</b></div>';}
+function logHtml(n=6){return s.log.slice(0,n).map(l=>'<div class="log-line"><small>'+dateAt(l.turn)+'</small>'+esc(l.msg)+'</div>').join('')||'<div class="empty">기록이 없습니다.</div>';}
+function dateAt(turn){return (190+Math.floor((turn-1)/12))+'년 '+((turn-1)%12+1)+'월';}
+function relText(id){if(id===s.player)return '아군';if(id==='neutral')return '독립';return ({neutral:'중립',truce:'화친',allied:'동맹',war:'적대'}[G.relation(s,id).type]||'중립');}
+function renderTop(){let inc=G.income(s),f=G.faction(s.player),mil=G.militarySummary(s);$('date').innerHTML='<b style="color:'+f.color+'">'+esc(s.lord)+'</b> · '+dateAt(s.turn)+'<br><span class="casual">'+s.turn+'턴 · '+(s.battle?'전투 진행 중':s.status==='won'?'천하통일':s.status==='lost'?'멸망':'군주 경영')+'</span>';
+ $('resourceBar').innerHTML=[['●','금화',s.gold,inc.gold],['▨','군량',s.food,inc.food],['▥','목재',s.wood,inc.wood],['◆','철',s.iron,inc.iron],['▤','보유 성',G.owned(s).length+' / '+s.cities.length,null],['♟','장수',G.activeHeroes(s).length+'명',null],['⚑','총병력',fmt(mil.total)+'명',null],['◈','행동 가능',G.activeHeroes(s).filter(h=>G.actionPoints(s,h)).length+' / '+G.activeHeroes(s).length+'명',null]].map(([icon,label,v,plus])=>'<div class="resource"><div class="r-icon">'+icon+'</div><div><small>'+label+'</small><b>'+(typeof v==='number'?fmt(v):v)+'</b></div>'+(plus!==null?'<span class="income">+'+fmt(plus)+'</span>':'')+'</div>').join('');
+ $('nextBtn').disabled=!!s.battle||s.status!=='playing'||locked;
+ document.querySelectorAll('[data-tab]').forEach(x=>{x.classList.toggle('active',x.dataset.tab===tab&&!s.battle);x.disabled=!!s.battle;});
+}
+function render(){renderTop();if(s.battle){renderBattle(true);return;}T.stop();if(tab==='map')renderMap();else if(tab==='city')renderCity();else if(tab==='heroes')renderHeroes();else if(tab==='diplomacy')renderDiplomacy();else A.innerHTML=panel('천하 연대기',logHtml(80));}
+function renderMap(){let prev=$('worldCanvas')?.parentElement?.parentElement;let scrollLeft=prev?.scrollLeft||0,scrollTop=prev?.scrollTop||0;let cur=G.city(s,s.location),sel=G.city(s,chosenCity)||cur;if(!sel)return;chosenCity=sel.id;let f=G.faction(sel.owner),isOwn=sel.owner===s.player,adj=G.neighbors(s.location).includes(sel.id),party=G.localHeroes(s).map(h=>'<div class="party-card">'+ic(D.classes[h.cls].sprite)+'<div><b>'+h.name+'</b><small>Lv.'+h.level+' · '+D.classes[h.cls].name+(h.injured?' · 부상':'')+'</small><small>'+loyaltyText(h)+' · '+apText(h)+'</small>'+vitalBars(h,true)+'</div>'+button(!G.actionPoints(s,h)?'완료':s.party.includes(h.id)?'출전':'대기','party',h.id,'small '+(s.party.includes(h.id)?'selected':''),!G.actionPoints(s,h))+'</div>').join('');
+ let ready=G.readyParty(s).length;let count=G.owned(s).length,links=D.factions.map(fa=>'<div class="faction-line"><span class="dot" style="background:'+fa.color+'"></span>'+fa.name+'<b>'+s.cities.filter(c=>c.owner===fa.id).length+'</b></div>').join('');
+ let factionsLegend=D.factions.map(fa=>'<span class="row"><i class="dot" style="background:'+fa.color+'"></i>'+fa.name.split(' · ')[0]+'</span>').join('');
+ let pin=s.cities.map(c=>'<button class="map-pin '+(c.id===sel.id?'chosen ':'')+(c.id===s.location?'current ':'')+(G.neighbors(s.location).includes(c.id)?'adjacent':'')+'" style="left:'+c.x+'%;top:'+c.y+'%;--pin:'+G.faction(c.owner).color+'" data-act="select-city" data-value="'+c.id+'" aria-label="'+c.name+' '+G.faction(c.owner).name+'"><i class="pin-fort"></i><span class="pin-name">'+c.name+' <span class="pin-count">'+cityCount(c)+'</span></span></button>').join('');
+ let left=panel('천하 세력','<div class="split"><b class="gold">'+count+' / '+s.cities.length+' 성</b><span class="casual">통일 '+Math.round(count/s.cities.length*100)+'%</span></div><div class="progress" style="margin:9px 0 7px"><i style="width:'+count/s.cities.length*100+'%"></i></div>'+links+'<div class="divider"></div>'+militaryBars(G.militarySummary(s))+'<div class="divider"></div>'+button('전체 성별 장수 현황','city-overview','','full small'))+panel('출전 부대 '+ready+'/5','<div class="subtle">집결지 · '+cur.name+' · 행동 가능 '+G.readyHeroes(s).length+'명 · 출전 병력 '+fmt(G.partyTroops(s))+'명</div>'+ (party||'<div class="empty">이 성에 장수가 없습니다.</div>')+'<div class="divider"></div>'+button('장수 관리 ›','open-heroes','','full small'));
+ let intel=G.knownIntel(s,sel.id),cityInfo='<div class="city-banner" style="--flag:'+f.color+'"><div class="subtle">'+f.name+' · '+sel.terrain+'</div><div class="flag"></div><h2>'+sel.name+'</h2><b>'+relText(sel.owner)+(sel.id===s.location?' · 현재 집결지':'')+'</b></div><div class="stats-grid">'+stat('소속 장수',cityCount(sel)+'명')+stat('재야 장수',intel?intel.free.length+'명':'?')+stat('주둔군',intel?fmt(intel.garrison)+'명':'?')+stat('성벽',intel?'Lv.'+intel.wall:'?')+(intel?stat('인구',fmt(intel.pop))+stat('민충성',intel.loyalty+'%')+stat('농경지','Lv.'+intel.farm)+stat('시장','Lv.'+intel.trade)+stat('병영','Lv.'+intel.barracks):'')+'</div>'+(intel?militaryBars(intel):'');
+ let actions='';
+ if(isOwn){actions+=button('성 경영 <span>›</span>','manage',sel.id,'primary');if(sel.id!==s.location){actions+=button('집결지 선택 <span>›</span>','base',sel.id,'');if(adj)actions+=button('출전 부대 이동 <span>군량 '+G.transferCost(s).food+'</span>','transfer',sel.id,'',!ready||!G.canPay(s,G.transferCost(s)));}
+ else {actions+=button('주변 사냥 <span>'+(!ready?'장수 선택 필요':'출전')+'</span>','hunt','','',!ready);actions+=button('부대 휴식 <span>군량 65</span>','rest','','',!ready||s.food<65);}}
+ else {actions+=button('성 공략 <span>'+(!adj?'인접 성 필요':G.partyTroops(s)<50?'배정 병력 50 필요':'출전')+'</span>','siege',sel.id,'danger',!adj||!ready||G.partyTroops(s)<50||!G.canPay(s,G.battleCost(s,'siege'))||s.status!=='playing');if(sel.owner!=='neutral')actions+=button('외교 사절 <span>›</span>','open-dip',sel.owner,'');}
+ actions+=button((isOwn?'장수 원정 등용':'정찰 · 등용 · 회유')+' <span>›</span>','mission',sel.id,'primary');
+ let state=s.status==='won'?'<div class="city-banner" style="--flag:#e4c378"><h2>천하통일</h2><p>모든 성이 전하의 깃발 아래에 있습니다.</p></div>':s.status==='lost'?'<div class="city-banner"><h2>세력 멸망</h2><p>새 게임을 시작할 수 있습니다.</p></div>':'';
+ A.innerHTML='<div class="layout"><aside class="left-side stack">'+left+'</aside><section class="panel map-panel"><div class="panel-head"><h2>천하 지도</h2><span class="casual">집결지 · '+cur.name+'</span></div><div class="mobile-hint">지도를 좌우로 밀어 탐색하고 성을 터치하세요.</div><div class="map-scroll"><div class="map-stage"><canvas id="worldCanvas" aria-label="천하 지도"></canvas>'+pin+'</div></div><div class="map-footer"><div class="row">'+factionsLegend+'</div><span>성 이름 옆 숫자 = 소속 장수 수 · 점선 = 이동로</span></div></section><aside class="right-side stack">'+panel('선택 도시',state+cityInfo+'<div class="action-block">'+actions+'</div>')+panel(sel.name+' 장수 현황',cityRoster(sel))+panel('포로 현황',prisonersHtml())+panel('최근 소식',logHtml(4))+'</aside></div>';
+ WorldMap.render(s,sel.id);let sc=$('worldCanvas')?.parentElement?.parentElement;if(sc){sc.scrollLeft=scrollLeft;sc.scrollTop=scrollTop;}
+}
+const buildNames={farm:['농경지','매월 군량과 목재 생산을 증가시킵니다.','▦'],trade:['시장','매월 금화와 철 생산을 증가시킵니다.','▤'],wall:['성벽','AI 공격에 대한 성의 방어력을 높입니다.','▧'],barracks:['병영','한 번에 모집할 수 있는 병사 수가 증가합니다.','⚑']};
+function renderCity(){let c=G.city(s,chosenCity);if(!c||c.owner!==s.player)c=G.city(s,s.location);chosenCity=c.id;let inCity=G.activeHeroes(s).filter(h=>h.city===c.id),free=G.freeHeroes(s,c.id);
+ let actor=G.hero(s,actorId(c.id)),training=G.trainingCost(c),options=G.owned(s).map(x=>'<option value="'+x.id+'" '+(x.id===c.id?'selected':'')+'>'+x.name+'</option>').join('');
+ let builds=Object.entries(buildNames).map(([k,[n,d,icon]])=>{let cost=G.upgradeCost(c,k);return '<div class="building"><div class="split"><b>'+icon+' '+n+'</b>'+tag('Lv.'+c[k],'goldtag')+'</div><p>'+d+'</p><div class="progress"><i style="width:'+c[k]*10+'%"></i></div>'+button(c[k]>=10?'최고 단계':'개발 · 금 '+cost.gold+' / 목 '+cost.wood+(cost.iron?' / 철 '+cost.iron:''),'upgrade',c.id+'|'+k,'small',c[k]>=10||!actor||!G.canPay(s,cost))+'</div>';}).join('');
+ let freeHtml=free.length?free.map(h=>'<div class="party-card">'+ic(D.classes[h.cls].sprite)+'<div><b>'+h.name+'</b><small>'+D.classes[h.cls].name+' · 무력 '+h.war+' / 지력 '+h.intel+'</small></div>'+button('등용 180'+(actor?' · '+G.recruitChance(actor)+'%':''),'recruit',h.id,'small primary',!actor||s.gold<180)+'</div>').join(''):'<div class="empty">현재 재야장수가 없습니다.</div>';
+ let governor=c.governor?G.hero(s,c.governor)?.name:null;let stationed=inCity.map(h=>'<div class="party-card">'+ic(D.classes[h.cls].sprite)+'<div><b>'+h.name+'</b><small>'+D.classes[h.cls].name+' · Lv.'+h.level+'</small><small>'+loyaltyText(h)+' · '+apText(h)+'</small>'+vitalBars(h,true)+'</div>'+button(c.governor===h.id?'성주':'임명','appoint',c.id+'|'+h.id,'small',c.governor===h.id||!G.actionPoints(s,h))+'</div>').join('')||'<div class="empty">주둔 장수가 없습니다.</div>';
+ A.innerHTML='<div class="big-layout"><div class="stack">'+panel(c.name+' · 성 경영','<div class="split"><div><b class="gold">'+esc(G.faction(c.owner).name)+'</b><div class="subtle">성주 · '+(governor||'미임명')+' / '+c.terrain+'</div></div><select id="citySelect" aria-label="관리할 도시">'+options+'</select></div>'+actorPicker(c.id,'내정·등용·군사훈련 담당 장수')+'<div class="stats-grid">'+stat('소속 장수',inCity.length+'명')+stat('재야 장수',free.length+'명')+stat('인구',fmt(c.pop))+stat('주둔군',fmt(c.garrison)+'명')+stat('민충성',c.loyalty+'%')+stat('성벽',c.wall+'단계')+'</div><div class="cards">'+builds+'</div>')+panel('병력 모집 · 군사 훈련',militaryBars(G.militarySummary(s,c.id))+'<div class="split"><div><b>정규군 모집</b><div class="subtle">금화 90 · 군량 75 / 병력 +'+(65+c.barracks*12)+'명</div></div>'+button('징병','troops',c.id,'primary',!actor||!G.canPay(s,{gold:90,food:75}))+'</div><p class="subtle">신병은 미배정 병력으로 들어오며 평균 훈련도가 낮아질 수 있습니다.</p><div class="divider"></div><div class="split"><div><b>군사 훈련</b><div class="subtle">금화 '+training.gold+' · 군량 '+training.food+' · 담당 장수 행동력 1<br>'+(actor?'훈련도 +'+G.trainingGain(c,actor):'담당 장수를 선택하세요')+'</div></div>'+button('훈련','train',c.id,'primary',!actor||!c.garrison||c.training>=100||!G.canPay(s,training))+'</div><div class="divider"></div>'+button('남은 병력 자동 배정','allocate-auto',c.id,'full small',!G.reserveTroops(s,c.id)||!inCity.some(h=>h.troops<G.commandCapacity(h)))+'<p class="subtle">성의 총병력은 배정 병력과 미배정 병력을 합한 수치입니다. 아래 장수별 수치를 직접 조정할 수 있습니다.</p>')+'</div><div class="stack">'+panel('성주 및 주둔 장수 · '+inCity.length+'명',stationed)+panel('장수별 병력 배정',inCity.map(h=>'<div class="allocation-card"><div class="row">'+ic(D.classes[h.cls].sprite)+'<b>'+esc(h.name)+'</b>'+tag('훈련 '+c.training,'goldtag')+'</div>'+allocateEditor(h)+'</div>').join('')||'<div class="empty">배정 가능한 장수가 없습니다.</div>')+panel('재야 장수 · '+free.length+'명','<div class="subtle">'+(actor?'등용 담당: <b class="gold">'+esc(actor.name)+'</b> · 매력 '+actor.charm+' · 성공률 '+G.recruitChance(actor)+'%':'성 경영의 내정·등용 담당 장수를 먼저 선택하세요.')+'</div>'+freeHtml+'<p class="subtle">내정·등용 담당 장수의 매력에 따라 등용 성공률이 달라집니다. 성공·실패 모두 금화 180 및 담당 장수의 행동력 1을 소모합니다.</p>')+panel('이번 달 예상 수입','<div class="stats-grid">'+Object.entries(G.income(s)).map(([k,v])=>stat(({gold:'금화',food:'군량',wood:'목재',iron:'철'})[k],'<span class="good">+'+fmt(v)+'</span>')).join('')+'</div><p class="subtle">다음 달을 누르면 자원 생산과 AI 세력의 활동이 이루어집니다.</p>'+button('천하 지도 돌아가기','open-map','','full'))+'</div></div>';
+}
+function renderHeroes(){let list=G.activeHeroes(s);let h=list.find(x=>x.id===chosenHero)||list[0];if(!h){A.innerHTML=panel('장수 및 장비','<div class="empty">활동 가능한 장수가 없습니다.</div>')+panel('포로 관리',prisonersHtml());return;}chosenHero=h.id;let st=G.stats(h),power=G.combatPower({...st,troops:h.troops||0,training:G.city(s,h.city)?.training??40});
+ let listHtml=list.map(x=>'<button class="hero-card '+(x.id===h.id?'active':'')+'" data-act="hero-select" data-value="'+x.id+'">'+ic(D.classes[x.cls].sprite)+'<div><b>'+x.name+'</b><small>Lv.'+x.level+' · '+D.classes[x.cls].name+' · '+G.city(s,x.city)?.name+'</small><small>'+loyaltyText(x)+' · '+apText(x)+'</small>'+vitalBars(x,true)+'</div>'+apTag(x)+'</button>').join('');
+ let equipment=Object.entries(h.equip).map(([type,v])=>{let opts='<option value="">장착 해제</option>'+D.items.filter(it=>it.type===type&&((s.inventory[it.id]||0)>0||it.id===v)).map(it=>'<option value="'+it.id+'" '+(it.id===v?'selected':'')+'>'+it.name+' · '+it.desc+' (보유 '+(s.inventory[it.id]||0)+')'+(it.id===v?' [장착]':'')+'</option>').join('');return '<div class="equip-slot"><b>'+({weapon:'무기',armor:'갑옷',horse:'명마',relic:'보물'}[type])+'</b><select data-equip="'+type+'" aria-label="'+type+'">'+opts+'</select></div>';}).join('');
+ let shop=D.items.map(it=>'<div class="item-card"><div class="item-glyph">'+it.icon+'</div><div><b>'+it.name+'</b><small>'+it.desc+' · 보유 '+(s.inventory[it.id]||0)+'</small></div>'+button(fmt(it.cost)+' 금','buy',it.id,'small',s.gold<it.cost)+'</div>').join('');
+ let classOpts=Object.entries(D.classes).map(([key,c])=>'<option value="'+key+'" '+(key===h.cls?'selected':'')+'>'+c.name+' · 이동 '+c.move+'</option>').join('');
+ let rewardOptions=D.items.filter(it=>s.inventory[it.id]>0).map(it=>'<option value="'+it.id+'">'+esc(it.name)+' · 충성 +'+Math.max(10,Math.min(30,Math.round(it.cost/20)))+' · 보유 '+s.inventory[it.id]+'</option>').join('');
+ let rewardBlock='<div class="reward-block"><div class="split"><b>충성도 '+h.loyalty+'/100</b>'+tag(h.loyalty>=100?'회유 불가':'포상 가능',h.loyalty>=100?'ok':'goldtag')+'</div><div class="progress loyalty"><i style="width:'+h.loyalty+'%"></i></div><div class="buttons">'+button('금화 포상 80','gift',h.id,'',s.gold<80||h.loyalty>=100)+'</div><div class="row"><select id="rewardItem" aria-label="포상할 상품">'+(rewardOptions||'<option value="">보유 상품 없음</option>')+'</select>'+button('상품 포상','reward',h.id,'small',!rewardOptions||h.loyalty>=100)+'</div><p class="subtle">금화·상품 포상, 장비 지급 및 구매는 행동력을 소비하지 않습니다.</p></div>';
+ let detail='<div class="hero-detail"><div class="detailtop">'+ic(st.sprite)+'<div><div class="row">'+tag('Lv. '+h.level,'goldtag')+tag(st.name,h.injured?'bad':'ok')+apTag(h)+'</div><h2>'+h.name+'</h2><span class="subtle">'+G.city(s,h.city)?.name+' 주둔 · 충성 '+h.loyalty+(h.injured?' · 부상 '+h.injured+'개월':'')+'</span></div></div><div class="vital-detail">'+vitalBars(h)+'<p class="subtle">HP = 전투 체력 · MP = 기술 사용 기력. 표시 수치는 다음 전투 시작 기준이며, 전투 중 매 아군 턴에 MP 3 회복. 장비 장착과 부상에 따라 출전 수치가 달라집니다.</p></div><div class="reward-block">'+allocateEditor(h)+'</div>'+rewardBlock+'<div class="split subtle" style="margin-top:12px"><span>경험치</span><span>'+h.xp+' / '+h.level*70+'</span></div><div class="progress"><i style="width:'+100*h.xp/(h.level*70)+'%"></i></div><div class="divider"></div><div class="hero-stats">'+stat('행동력',G.actionPoints(s,h)+'/1')+stat('무력',h.war)+stat('지력',h.intel)+stat('매력',h.charm)+stat('이동',st.move)+stat('지휘 한도',G.commandCapacity(h)+'명')+stat('최대 HP',st.hp)+stat('출전 공격',power.atk)+stat('출전 방어',power.def)+stat('최대 MP',st.mp)+stat('배정 병력',fmt(h.troops||0)+'명')+stat('훈련도',(G.city(s,h.city)?.training??40)+'/100')+'</div><p class="subtle">특수기술 · <b class="gold">'+st.skill+'</b> · MP '+st.cost+' / 일반 공격 '+rangeText(st.range)+' / '+skillHelp(st)+' / '+st.desc+'</p><div class="buttons">'+button(s.party.includes(h.id)?'출전 해제':'출전 편성','party',h.id,'primary',h.city!==s.location||!G.actionPoints(s,h))+'</div><div class="divider"></div><h3>병종 전직</h3><div class="row"><select id="classSelect">'+classOpts+'</select>'+button('전직 · 120금','class',h.id,'small',s.gold<120||!G.actionPoints(s,h))+'</div><div class="divider"></div><h3>장비 장착</h3>'+equipment+'</div>';
+ A.innerHTML='<div class="big-layout">'+panel('보유 장수 · '+list.length+'명','<div class="subtle" style="margin-bottom:8px">집결지 '+G.city(s,s.location)?.name+' · 출전 '+s.party.length+'/5</div><div class="hero-list">'+listHtml+'</div>')+panel('장수 상세',detail)+'</div><div style="height:14px"></div>'+panel('장비 상점','<div class="subtle">구매 및 장비 변경은 행동력 소모 없음</div><div class="shop-grid">'+shop+'</div><p class="subtle">구입한 장비는 위 장비 목록에서 원하는 장수에게 지급할 수 있습니다. 해제 시 창고로 돌아옵니다.</p>')+panel('포로 관리',prisonersHtml());
+}
+function renderDiplomacy(){let noActor=!actorId(s.location),cards=D.factions.filter(f=>f.id!==s.player&&f.id!=='neutral').map(f=>{let r=G.relation(s,f.id),n=s.cities.filter(c=>c.owner===f.id).length;return '<div class="dip-card"><div class="split"><h3><i class="dot" style="background:'+f.color+'"></i> '+f.name+'</h3>'+tag(n?relText(f.id):'멸망',r.type==='war'?'bad':r.type==='allied'||r.type==='truce'?'ok':'')+'</div><div class="subtle">보유 성 '+n+'개 · 군주 '+f.lord+'</div><div class="split subtle"><span>우호도</span><b>'+r.value+'/100</b></div><div class="progress"><i style="width:'+r.value+'%"></i></div>'+(r.until?'<p class="subtle">협정 만료까지 '+Math.max(0,r.until-s.turn)+'개월</p>':'')+'<div class="row">'+button('선물 120','dip',f.id+'|gift','',noActor||n===0||s.gold<120)+button('화친 100','dip',f.id+'|peace','',noActor||n===0||r.value<35||s.gold<100)+button('동맹 200','dip',f.id+'|ally','',noActor||n===0||r.value<65||s.gold<200)+button('교역 100','dip',f.id+'|trade','',noActor||n===0||!['truce','allied'].includes(r.type)||s.gold<100)+button('선전포고','dip',f.id+'|war','danger',noActor||n===0||r.type==='war')+'</div></div>';}).join('');
+ A.innerHTML=panel('제후 외교',actorPicker(s.location,'외교 담당 장수')+'<div class="dip-grid">'+cards+'</div><div class="divider"></div><p class="subtle">선물로 우호도를 높이세요. 화친은 6개월, 동맹은 12개월 동안 상호 침공을 막습니다. 중립 세력은 상황에 따라 침공할 수 있습니다. 협정 중에는 해당 세력을 공격할 수 없으며, 선전포고로 해제할 수 있습니다.</p>');
+}
+function showModal(title,body,close=true){MB.innerHTML='<div class="modal-head"><h2>'+title+'</h2>'+(close?button('✕','close','','quiet small'):'')+'</div><div class="modal-body">'+body+'</div>';if(!M.open)M.showModal();}
+function showCityOverview(){
+ const rows=s.cities.map(c=>{const info=G.knownIntel(s,c.id);return '<button class="city-overview-line" data-act="inspect-city" data-value="'+c.id+'"><div><b>'+esc(c.name)+'</b><small>'+esc(G.faction(c.owner).name)+'</small></div><span>장수 <b>'+cityCount(c)+'</b></span><span>재야 <b>'+(info?info.free.length:'?')+'</b></span><span>병력 <b>'+(info?fmt(info.garrison):'?')+'</b>'+(info?.training!==undefined?'<small>배정 '+fmt(info.assigned)+' · 훈련 '+info.training+'</small>':'')+'</span>'+tag(c.owner===s.player?'아군':info?G.freshIntel(s,c.id)?'정찰':'오래된 정보':'미정찰',c.owner===s.player?'ok':'')+'</button>';}).join('');
+ showModal('전체 성별 장수 현황','<p>소속 장수 수는 공개됩니다. 재야 명단과 충성도는 아군 성 또는 정찰 기록에서 확인합니다.</p><div class="city-overview">'+rows+'</div>');
+}
+let missionCity=null,missionOfficer='';
+function showMission(cid,officer=''){
+ const c=G.city(s,cid);if(!c)throw Error('도시를 확인하세요.');
+ missionCity=cid;const actors=G.missionActors(s,cid),a=actors.find(h=>h.id===officer);missionOfficer=a?.id||'';
+ const info=G.knownIntel(s,cid),fresh=G.freshIntel(s,cid),own=c.owner===s.player;
+ const actorOptions=actors.map(h=>'<option value="'+h.id+'" '+(a?.id===h.id?'selected':'')+'>'+h.name+' · '+G.city(s,h.city).name+' · '+G.roadDistance(h.city,cid)+'구간 · 매력 '+h.charm+' · 지력 '+h.intel+(h.equip.horse?' · '+(h.equip.horse==='redhorse'?'적운마':'준마'):h.cls==='cavalry'?' · 기병':'')+'</option>').join('');
+ const costInfo=kind=>{if(!a)return '담당 장수 선택 필요';const cost=G.missionCost(a,cid,kind);const risk=G.gateRisk(s,a,cid,kind);return '금 '+cost.gold+' · 군량 '+cost.food+' · 관문 포획 '+risk+'%';};
+ const cannot=kind=>!a||!G.canPay(s,G.missionCost(a,cid,kind));
+ const rows=(arr,kind)=>arr.length?arr.map(h=>{let chance=a?(kind==='poach'?G.poachChance(a,h):G.recruitChance(a)):null;return '<div class="mission-row">'+ic(D.classes[h.cls].sprite)+'<div><b>'+esc(h.name)+'</b><small>'+D.classes[h.cls].name+' · '+(kind==='poach'?loyaltyText(h):'매력 '+h.charm)+'</small><small>'+(chance===null?'장수를 선택하세요':chance?'관문 통과 후 성공률 '+chance+'%':'회유 불가')+' · '+costInfo(kind)+'</small></div>'+button(kind==='poach'?'회유':'등용','mission-attempt',kind+'|'+h.id,'small primary',cannot(kind)||!fresh||chance===0)+'</div>';}).join(''):'<div class="empty">대상 장수가 없습니다.</div>';
+ const scoutButton=own?'':'<div class="mission-row"><div><b>성 정찰</b><small>'+costInfo('scout')+' · 정찰 성공 정보 3개월간 유효</small></div>'+button('정찰 출발','mission-attempt','scout|'+cid,'primary',cannot('scout'))+'</div>';
+ showModal(c.name+' 원정 명령','<p>아군 성의 장수 1명을 지정하여 왕복 원정을 보냅니다. 도보 1구간, 기병·준마 2구간, 적운마 3구간까지 가능합니다. 관문에 붙잡히면 포로가 됩니다.</p><label class="form-label">파견 장수<select id="missionActor" '+(!actors.length?'disabled':'')+'><option value="">'+(actors.length?'장수를 선택하세요':'도달 가능한 행동력 보유 장수 없음')+'</option>'+actorOptions+'</select></label>'+(a?'<p class="subtle">출발: '+G.city(s,a.city).name+' · 행동력 1 소모 · 성공한 장수는 출발 성으로 합류합니다.</p>':'')+scoutButton+(info?'<div class="divider"></div><h3>재야 장수 '+info.free.length+'명</h3>'+rows(info.free,'recruit')+(!own?'<div class="divider"></div><h3>상대 세력 장수 '+info.officers.length+'명</h3>'+rows(info.officers,'poach'):'')+(!fresh?'<p class="bad">정찰 기록이 오래되어 다시 정찰해야 합니다.</p>':''):'<div class="empty">정찰 후 등용 및 회유 대상이 나타납니다.</div>'));
+}
+function runMission(value){
+ const [kind,id]=value.split('|'),a=G.hero(s,missionOfficer),cid=missionCity;
+ if(!a||!G.missionActors(s,cid).some(h=>h.id===a.id))throw Error('파견할 장수를 먼저 선택하세요.');
+ if(kind!=='scout'&&G.hero(s,id)?.city!==cid)throw Error('대상 장수가 이동했습니다. 다시 정찰하세요.');
+ const title=kind==='scout'?'정찰':kind==='poach'?'회유':'등용';
+ const risk=G.gateRisk(s,a,cid,kind),cost=G.missionCost(a,cid,kind);
+ confirm(title+' 원정',esc(a.name)+' · '+esc(G.city(s,cid).name)+'<br>행동력 1 · 금화 '+cost.gold+' · 군량 '+cost.food+' · 포획 위험 '+risk+'%',()=>{
+  let result;stateChange(()=>{result=kind==='scout'?G.scout(s,cid,a.id):kind==='poach'?G.poach(s,id,a.id):G.recruit(s,id,a.id);});
+  showModal(result.captured?'관문에 잡힘 · 포로':result.won?title+' 성공':title+' 거절','<p>'+esc(result.msg)+'</p><p class="subtle">시도한 장수의 이번 달 행동력은 소모되었습니다.</p><div class="modal-footer">'+button('도시 정보 보기','inspect-city',cid,'primary')+'</div>');
+ },'원정 출발');
+}
+function closeModal(){if(M.open)M.close();confirmFn=null;}
+function confirm(title,msg,fn,positive='확인'){confirmFn=fn;showModal(title,'<p>'+msg+'</p><div class="modal-footer">'+button('취소','close','','')+button(positive,'confirm','','primary')+'</div>');}
+function showStart(){showModal('천하의 주인을 선택하십시오','<h1 class="welcome">삼별천하</h1><p>성의 자원을 모으고, 장수를 등용하여 군대를 이끌어 천하를 통일하세요.</p><div class="choose-grid">'+D.factions.filter(f=>f.id!=='neutral').map(f=>'<button class="choose '+(chosenFaction===f.id?'selected':'')+'" style="--fc:'+f.color+'" data-act="choose-faction" data-value="'+f.id+'"><strong>'+f.name+'</strong><span>'+f.desc+'</span></button>').join('')+'</div><label class="form-label">나의 군주 이름 (선택)<input id="lordName" placeholder="공란이면 역사 군주 이름 사용" maxlength="18"></label><div class="modal-footer">'+button('새 천하 시작','start','','primary')+'</div>',!boot);}
+function rangeText(r){return r[0]===r[1]?(r[0]===0?'자신':r[0]+'칸'):r.join('–')+'칸';}
+function skillHelp(u){
+ const spec=G.skillRange(u);if(!spec)return '';
+ const target=spec.target==='self'?'자신':spec.target==='ally'?'자신/아군':'적';
+ if(u.kind==='guard')return '자신의 받는 피해 약 44% 감소 (다음 아군 턴까지)';
+ if(u.kind==='heal')return '자신/아군 0–3칸 · 체력 회복';
+ if(u.kind==='fire')return '적 1–4칸 · 대상 중심 + 상하좌우 1칸 범위 피해';
+ if(u.kind==='splash')return '적 1칸 · 대상 중심 + 상하좌우 1칸 범위 피해';
+ return target+' '+rangeText(spec.range)+' · '+({strike:'강력한 연격',charge:'강력한 돌격',pierce:'방어를 일부 무시'}[u.kind]||'특수 공격');
+}
+function rangeMini(r){
+ const radius=4;
+ let cells='';
+ for(let y=-radius;y<=radius;y++)for(let x=-radius;x<=radius;x++){
+  let d=Math.abs(x)+Math.abs(y);cells+='<i class="'+(d===0?'origin':d>=r[0]&&d<=r[1]?'in-range':'')+'"></i>';
+ }
+ return '<div class="range-mini" aria-hidden="true">'+cells+'</div>';
+}
+function help(){
+ const classes=Object.values(D.classes).map(c=>'<div class="help-class"><div class="help-class-top">'+ic(c.sprite)+'<div><b>'+esc(c.name)+'</b><small>이동 '+c.move+' · 일반 공격 '+rangeText(c.range)+'</small></div>'+rangeMini(c.range)+'</div><p><b class="gold">'+esc(c.skill)+'</b> · MP '+c.cost+'<br>'+skillHelp(c)+'</p><p>'+esc(c.desc)+'</p></div>').join('');
+ showModal('게임 도움말','<section class="help-section"><h3>1. 사냥 출전</h3><ol><li>천하 지도에서 내 성을 선택하고 집결지로 지정합니다.</li><li>출전 부대에서 장수를 최대 5명 편성합니다. 초급부터 시작하면 좋습니다.</li><li>현재 집결지의 <b>주변 사냥</b> → 초급/중급/고급 → 출전을 누릅니다. 기본 군량 40 + 장수 1명당 10에 배정 병력 20명당 군량 1(올림)이 추가됩니다.</li><li>몬스터를 모두 쓰러뜨리면 경험치, 금화, 군량, 목재, 철 및 장비를 획득합니다. 출전 장수는 승패나 퇴각 여부와 관계없이 이번 달 행동을 완료합니다. 남은 장수를 편성하거나 다음 달에 다시 사냥하세요.</li></ol></section><section class="help-section"><h3>2. 전투 조작</h3><ol><li>아군 장수 또는 오른쪽 장수 목록을 선택합니다. 파란 칸은 이동할 수 있는 위치입니다. 숲·언덕은 이동력을 더 소모하고 물·바위·성벽은 통과할 수 없습니다.</li><li>한 턴에 이동 1회 후 일반 공격, 기술 또는 대기 중 하나를 선택할 수 있습니다. 이동하지 않고 바로 공격해도 됩니다.</li><li><b>공격</b>을 누르면 붉은색으로 전체 사거리가 표시됩니다. 테두리가 진한 적 칸을 누르면 공격합니다. 기술을 누르면 스킬 사거리(공격 빨강/지원 초록)가 나타납니다.</li><li>공격·기술·대기 후 다음 장수가 자동 선택됩니다. <b>모든 살아 있는 아군의 행동이 끝나면 적군 턴을 자동 진행합니다.</b> 적군 행동 이후 다음 아군 턴이 시작되고 MP 3을 회복합니다. 남은 장수를 생략하고 싶다면 적군 턴 진행 버튼을 누릅니다.</li><li>사냥은 적 전멸, 공성전은 적 성주(◆) 격파 또는 적 전멸이 승리 조건입니다. 아군 전멸 또는 35턴 초과 시 패배합니다.</li></ol></section><section class="help-section"><h3>3. 병종별 공격 범위 및 기술</h3><p>사거리는 상하좌우로 이동하는 칸 수의 합(가로 거리 + 세로 거리)입니다. 대각선도 두 칸 거리로 계산하며 방향을 바꿀 필요는 없습니다. 예를 들어 사거리 1은 바로 상하좌우 4칸, 사거리 2는 대각선 인접 칸까지 포함합니다. 일반 공격은 사거리 내 적 한 명에게 적용됩니다.</p><div class="help-legend"><span><i class="legend-origin"></i>내 장수</span><span><i class="legend-range"></i>일반 공격 가능 칸</span></div><div class="help-classes">'+classes+'</div><p>이동력은 장비(명마)에 따라 늘어날 수 있습니다. 방진·철벽은 자기 자신, 회복술은 아군 또는 자신을 누릅니다. 궁병의 일반 공격은 바로 옆 1칸을 공격할 수 없습니다.</p></section><section class="help-section"><h3>4. 월별 장수 행동력</h3><p>모든 장수는 매월 행동력 1을 얻습니다. 사냥·공성·이동·휴식은 참여 장수 전원, 개발·징병·등용·회유·정찰·외교는 지정 담당 장수, 성주 임명·병종 전직은 해당 장수의 행동력을 각각 1 소모합니다. 금화 및 상품 포상, 장비 구매·장착·해제는 행동력 소모가 없습니다. 행동 완료 장수는 다음 달까지 어떤 임무도 수행할 수 없습니다. 집결지 선택·편성·정보 확인은 행동력을 소모하지 않습니다.</p><p>등용은 성 경영의 담당 장수를 선택한 뒤 재야 장수의 등용을 누르세요. 성공률은 담당 장수의 매력이 높을수록 높아집니다. 성공하든 거절당하든 금화 180과 행동력이 소모됩니다. 지도에서 다른 성을 선택하고 정찰·등용·회유를 선택하세요. 정찰 성공 시 재야 장수와 상대 장수의 충성도가 공개되며 3개월 안에 원정 등용/회유할 수 있습니다. 도보 1구간, 기병·준마 2구간, 적운마 3구간입니다. 포획되면 포로가 되어 구출 전까지 출전하지 못합니다. 적도 같은 방식으로 아군을 회유하거나 관문에서 붙잡힐 수 있습니다. 충성이 100이면 회유되지 않습니다. 포로는 장수 관리 또는 지도에서 확인할 수 있습니다.</p></section><section class="help-section"><h3>5. 총병력 · 지휘 병력 · 군사훈련</h3><p>성 경영에서 총병력, 배정 병력, 미배정 병력을 확인하고 장수별 지휘 병력을 입력하거나 최대·해제·자동 배정을 이용하세요. 배정 변경은 행동력을 소모하지 않습니다. 장수의 최대 지휘 병력은 무력·지력 및 레벨에 따라 증가합니다. 총병력에는 배정 병력이 이미 포함되어 있습니다.</p><p>군사 훈련은 담당 장수 1명을 지정하여 금화와 군량을 소비하고 해당 성 병력의 평균 훈련도를 올립니다. 담당 장수는 월간 행동력 1을 사용합니다. 징병하면 신병이 미배정으로 추가되고 기존 평균 훈련도가 낮아질 수 있습니다. 훈련도와 병력은 공격력·방어력에 영향을 주고 훈련도는 피해 시 병력 손실도 줄여 줍니다.</p><p>공성에 참가하는 장수의 배정 병력 합계가 50명 이상이어야 합니다. 사냥은 장수 단독으로도 가능합니다. 병력은 피해를 입으면 감소하며 전투가 끝나면 성 총병력에 실제 반영됩니다. 이동과 점령 시 장수와 살아남은 부대가 함께 이동합니다. HP 회복술은 잃은 병력을 복원하지 않습니다.</p></section><section class="help-section"><h3>6. 천하통일</h3><p>성을 개발하고 병사를 모집하며, 장수 등용·전직·장비 장착·외교를 활용하세요. 다음 달마다 자원 생산 및 AI 세력의 활동이 진행됩니다. 인접한 적성을 공략하여 21개 도시를 모두 점령하면 천하통일입니다. 저장은 현재 브라우저에 자동으로 유지되며 설정에서 JSON 백업을 내려받을 수 있습니다.</p></section><div class="modal-footer">'+button('알겠습니다','close','','primary')+'</div>');
+}
+function settings(){showModal('설정 및 저장 데이터','<p>진행은 이 브라우저에 자동 저장됩니다. 다른 기기로 이전하려면 저장 파일을 내보낸 뒤 불러오세요.</p><div class="buttons">'+button('JSON 백업 다운로드','export','','primary')+button('JSON 불러오기','import','','',locked)+button('새 게임','new','','danger',locked)+'</div><div class="divider"></div><p class="subtle">버전 006 · 정적 사이트 / 오프라인 게임<br>역사 인물 기반 독자 능력치 및 독자 지도. 픽셀 리소스: 제공된 Tiny RPG Character Asset Pack 01 v2.0.</p>');}
+function showHunt(){if(!G.readyParty(s).length)throw Error('이번 달 행동 가능한 출전 장수를 선택하세요.');let c=G.city(s,s.location);showModal(c.name+' 주변 사냥','<p>'+c.terrain+'의 몬스터를 사냥해 장수 경험치와 장비를 얻습니다. 출전 장수 전원의 월별 행동력 1을 소모합니다. 모든 장수의 공격·기술·대기가 끝나면 적군 턴이 자동으로 진행됩니다.</p><div class="stack">'+[[1,'초급','약한 적 / 안정적인 성장'],[2,'중급','강한 적 / 희귀 장비 기회'],[3,'고급','매우 강한 적 / 고급 장비 기회']].map(([n,name,d])=>'<div class="building"><div class="split"><div><b>'+name+'</b><p style="margin:3px 0">'+d+'</p></div>'+button('출전','start-hunt',n,'primary',!G.canPay(s,G.battleCost(s,'hunt')))+'</div></div>').join('')+'</div><p class="subtle">군량 '+G.battleCost(s,'hunt').food+' 소모 · 출전 장수 '+s.party.length+'명 · 병력 '+fmt(G.partyTroops(s))+'명</p>');}
+function start(mode,target,diff){G.startBattle(s,mode,target,diff);closeModal();battleSel=G.living(s.battle,'ally')[0]?.id;battleMode='move';save();render();}
+function battleSidebar(){const b=s.battle,u=b.units.find(x=>x.id===battleSel&&x.hp>0);let ready=G.readyAllies(b).length;let active=b.phase==='player'&&!locked&&!b.outcome;let act=!!u&&u.side==='ally'&&!u.done&&active;
+ let info=u?'<div class="row">'+ic(u.sprite)+'<div><b>'+esc(u.name)+'</b><div class="subtle">'+(u.side==='ally'?D.classes[u.cls]?.name||'아군':'적군')+' · 공격 '+G.combatPower(u).atk+' · 방어 '+G.combatPower(u).def+'</div></div></div><div class="meter-row"><b>HP</b><div class="progress hp"><i style="width:'+100*u.hp/u.maxHp+'%"></i></div><span>'+u.hp+'/'+u.maxHp+'</span></div><div class="meter-row"><b>MP</b><div class="progress mp"><i style="width:'+(u.maxMp?100*u.mp/u.maxMp:0)+'%"></i></div><span>'+u.mp+'/'+u.maxMp+'</span></div>'+(u.maxTroops===undefined?'':'<div class="meter-row troops-meter"><b>병력</b><div class="progress troops"><i style="width:'+(u.maxTroops?100*u.troops/u.maxTroops:0)+'%"></i></div><span>'+u.troops+'/'+u.maxTroops+'</span></div><div class="meter-row troops-meter"><b>훈련</b><div class="progress training"><i style="width:'+u.training+'%"></i></div><span>'+u.training+'/100</span></div>')+'<div class="subtle">이동 '+u.move+'칸 · 공격 '+rangeText(u.range)+(u.guard?' · 방어 중':'')+'</div>':'<div class="subtle">아군 장수를 선택하세요.</div>';
+ let controls='<div class="battle-controls">'+button('이동','battle-mode','move',battleMode==='move'?'selected':'',!act||u.moved)+button('공격','battle-mode','attack',battleMode==='attack'?'selected':'',!act)+button(esc(u?.skill||'기술')+(u?.cost?' · MP '+u.cost:''),'battle-mode','skill',battleMode==='skill'?'selected':'',!act||!u.kind||u.mp<u.cost)+button('대기','wait','','',!act)+'</div>';
+ let roster=G.living(b,'ally').map(v=>'<button class="battle-unit '+(v.id===battleSel?'active':'')+'" data-act="battle-select" data-value="'+v.id+'" '+(!active||v.done?'disabled':'')+'>'+ic(v.sprite)+'<span class="name"><b>'+esc(v.name)+'</b> <small>'+'HP '+v.hp+'/'+v.maxHp+'</small><div class="progress hp"><i style="width:'+100*v.hp/v.maxHp+'%;background:#5fc49b"></i></div><small>MP '+v.mp+'/'+v.maxMp+'</small><div class="progress mp"><i style="width:'+(v.maxMp?100*v.mp/v.maxMp:0)+'%;background:#729edc"></i></div>'+(v.maxTroops===undefined?'':'<small>병력 '+v.troops+'/'+v.maxTroops+'</small><div class="progress troops"><i style="width:'+(v.maxTroops?100*v.troops/v.maxTroops:0)+'%"></i></div><small>훈련 '+v.training+'/100</small>')+'</span>'+tag(v.done?'완료':'행동 가능',v.done?'':'ok')+'</button>').join('');
+ return '<div class="wide">'+info+controls+'</div><div><div class="split"><h4 style="margin:0">아군 '+G.living(b,'ally').length+'명 · 병력 '+fmt(b.units.filter(u=>u.side==='ally').reduce((n,u)=>n+(u.troops||0),0))+'</h4><span class="casual">행동 가능 '+ready+'</span></div>'+roster+'</div><div><div class="split"><h4 style="margin:0 0 5px">전투 기록</h4></div><div class="battle-log">'+(b.log.map(l=>'<div>'+esc(l)+'</div>').join('')||'<div>아군의 행동을 지시하십시오.</div>')+'</div></div><div class="wide stack">'+'<div class="auto-turn-note">'+(b.outcome?'전투 종료':locked?'적군 턴 자동 진행 중…':'모든 아군 행동 완료 시 적군 턴 자동 진행')+'</div>'+button('적군 턴 진행 ›','enemy-turn','','primary full',!active)+button('전투 퇴각','retreat','','danger full',!active)+'</div>';
+}
+function renderBattle(mount=false){let b=s.battle;if(!b)return;if(!battleSel||!b.units.find(u=>u.id===battleSel&&u.hp>0))battleSel=G.living(b,'ally').find(u=>!u.done)?.id||G.living(b,'ally')[0]?.id;
+ if(mount||!$('battleCanvas')){A.innerHTML='<div class="battle-wrap"><section class="panel battle-main"><div class="panel-head"><div class="battle-heading"><h2>'+G.city(s,b.target).name+' · '+(b.mode==='hunt'?'사냥':'공성전')+'</h2><span id="battleTurn"></span></div><span class="tag goldtag">'+(b.mode==='hunt'?'적 전멸':'◆ 성주 격파')+'</span></div><div class="mobile-hint">전장을 좌우로 밀어 확인할 수 있습니다.</div><div class="board-scroll"><div class="board"><canvas id="battleCanvas" aria-label="턴제 전투 지도"></canvas></div></div><div class="battle-status"><span id="battleHint"></span><span id="battleCount"></span></div></section><section class="panel battle-side"><div class="panel-head"><h2>전투 명령</h2><span class="casual">최대 35턴</span></div><div class="panel-body" id="battleSide"></div></section></div>';T.mount($('battleCanvas'),b,battleSel,battleMode,cellClick);}
+ $('battleSide').innerHTML=battleSidebar();$('battleTurn').innerHTML='<span class="battle-turn '+(b.phase==='enemy'?'enemy':'')+'">'+b.turn+'턴 · '+(b.phase==='player'?'아군':'적군')+'</span>';$('battleHint').textContent=b.outcome?'전투가 끝났습니다.':locked?'적군 행동 중…':battleMode==='move'?'파란 칸으로 이동하거나 아군을 선택하세요.':battleMode==='attack'?'붉은색은 사거리, 진한 테두리의 적은 공격 대상입니다.':'빨강은 공격 범위, 초록은 지원 범위입니다.';$('battleCount').textContent='아군 '+G.living(b,'ally').length+' · 적군 '+G.living(b,'enemy').length;T.update(battleSel,battleMode);renderTop();}
+function selectBattle(id){let b=s.battle,u=b.units.find(v=>v.id===id&&v.hp>0&&v.side==='ally');if(!u||u.done||locked)return;battleSel=id;battleMode=u.moved?'attack':'move';renderBattle();}
+function completeIf(){let b=s.battle;if(!b?.outcome)return false;locked=true;save();renderBattle();setTimeout(()=>{if(s.battle!==b)return;let result=G.finishBattle(s,b.outcome);locked=false;T.stop();chosenCity=s.location;tab='map';save();render();showModal(result.won?'전투 승리':'전투 패배','<p style="font-size:18px;color:'+(result.won?'#eecb82':'#efaa98')+'">'+esc(result.msg)+'</p>'+(s.status==='won'?'<h2 class="gold">천하통일 달성!</h2>':'')+'<p>출전 장수는 이번 달 행동 완료 상태입니다. '+(G.readyHeroes(s).length?'남은 장수를 편성하거나 다음 달로 진행하세요.':'다음 달에 행동력이 회복됩니다.')+'</p><div class="modal-footer">'+button('천하 지도로','close','','primary')+'</div>');},700);return true;}
+function finishAllyAction(delay=0){
+ const b=s.battle;if(!b)return;
+ if(completeIf())return;
+ const next=G.readyAllies(b)[0];
+ if(next){battleSel=next.id;battleMode=next.moved?'attack':'move';save();renderBattle();}
+ else enemyTurn(false,delay);
+}
+function cellClick(x,y){let b=s.battle;if(!b||b.phase!=='player'||locked||b.outcome)return;let a=b.units.find(v=>v.id===battleSel&&v.hp>0&&v.side==='ally'),t=G.unitAt(b,x,y);if(t?.side==='ally'&&(battleMode!=='skill'||!a||!G.canSkill(a,t))){selectBattle(t.id);return;}if(!a||a.done){toast('행동할 장수를 선택하세요.',true);return;}
+ if(battleMode==='move'){if(t){toast('이동할 수 없는 칸입니다.',true);return;}let reach=G.reachable(b,a);if(a.moved||!reach.has(x+','+y)){toast('이동 가능 범위를 선택하세요.',true);return;}let from={x:a.x,y:a.y};a.x=x;a.y=y;a.moved=true;T.play(a.id,'walk',390,from);battleMode='attack';G.addCombat(b,a.name+' 이동');save();renderBattle();return;}
+ if(!t){toast('공격 또는 기술 대상을 선택하세요.',true);return;}let before=new Map(b.units.map(u=>[u.id,u.hp]));if(!G.action(b,a,t,battleMode==='skill')){toast('사거리 또는 기력을 확인하세요.',true);return;}T.play(a.id,'attack',480);for(let v of b.units){if(before.get(v.id)>v.hp)T.play(v.id,v.hp<=0?'death':'hurt',600);}finishAllyAction(620);}
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+async function enemyTurn(resume=false,delay=0){let b=s.battle;if(!b||locked||b.outcome||b.phase!==(resume?'enemy':'player'))return;
+ locked=true;
+ if(!resume){
+  b.phase='enemy';
+  for(let u of G.living(b,'ally'))u.done=true;
+  for(let u of G.living(b,'enemy')){u.guard=false;u.done=false;u.moved=false;}
+  G.addCombat(b,b.turn+'턴 · 적군 행동');
+ }
+ save();renderBattle();
+ if(delay)await pause(delay);
+ for(const e of G.living(b,'enemy')){
+  if(s.battle!==b||b.outcome)break;
+  if(e.done)continue;
+  let targets=G.living(b,'ally');if(!targets.length)break;let target=targets.sort((a,z)=>G.dist(e,a)-G.dist(e,z)||a.hp-z.hp)[0];
+  if(!e.moved&&!G.canAttack(e,target)){let reach=G.reachable(b,e),choices=[...reach.entries()].map(([k,cost])=>{let [x,y]=k.split(',').map(Number);let d=G.dist({x,y},target);return {x,y,score:(d>=e.range[0]&&d<=e.range[1]?0:Math.abs(d-e.range[1])*10)+cost*.08};}).sort((a,z)=>a.score-z.score);let p=choices[0];if(p&&(p.x!==e.x||p.y!==e.y)){let from={x:e.x,y:e.y};e.x=p.x;e.y=p.y;e.moved=true;save();T.play(e.id,'walk',300,from);await pause(320);}}
+  let victim=G.living(b,'ally').filter(x=>G.canAttack(e,x)).sort((a,z)=>a.hp-z.hp)[0];if(victim){G.action(b,e,victim,false);save();T.play(e.id,'attack',350);T.play(victim.id,victim.hp<=0?'death':'hurt',450);renderBattle();await pause(370);}else{e.done=true;save();await pause(110);}G.checkBattle(b);if(b.outcome)break;
+ }
+ if(s.battle!==b)return;
+ if(b.outcome){completeIf();return;}b.turn++;G.checkBattle(b);if(b.outcome){completeIf();return;}b.phase='player';for(const u of G.living(b,'ally')){u.done=false;u.moved=false;u.guard=false;u.mp=Math.min(u.maxMp,u.mp+3);}battleSel=G.readyAllies(b)[0]?.id;battleMode='move';locked=false;G.addCombat(b,b.turn+'턴 · 아군 행동');save();renderBattle();
+}
+function resumeBattle(){if(s.battle?.outcome)completeIf();else if(s.battle?.phase==='enemy')enemyTurn(true);else if(s.battle&&!G.readyAllies(s.battle).length)enemyTurn();}
+function download(){let blob=new Blob([JSON.stringify(s,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='3star_save_'+s.turn+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+function handle(act,v){if(locked&&!['help','settings','save','close','export'].includes(act))return;
+ switch(act){
+ case 'select-city':chosenCity=v;renderMap();break;
+ case 'city-overview':showCityOverview();break;
+ case 'inspect-city':closeModal();chosenCity=v;tab='map';render();break;
+ case 'mission':showMission(v);break;
+ case 'mission-attempt':runMission(v);break;
+ case 'ransom':confirm('포로 구출',G.hero(s,v).name+'의 몸값으로 금화 300을 지불하시겠습니까?',()=>stateChange(()=>G.ransom(s,v),'포로 구출 완료'),'구출');break;
+ case 'release':confirm('포로 석방',G.hero(s,v).name+'을(를) 석방하시겠습니까?',()=>stateChange(()=>G.releasePrisoner(s,v),'포로 석방 완료'),'석방');break;
+ case 'reward':stateChange(()=>G.rewardItem(s,v,$('rewardItem').value),'상품 포상 완료');break;
+ case 'open-map':tab='map';render();break;
+ case 'open-heroes':tab='heroes';render();break;
+ case 'open-dip':tab='diplomacy';render();break;
+ case 'manage':chosenCity=v;tab='city';render();break;
+ case 'hero-select':chosenHero=v;renderHeroes();break;
+ case 'party':stateChange(()=>G.toggleParty(s,v));break;
+ case 'base':stateChange(()=>G.selectBase(s,v),'집결지를 변경했습니다.');break;
+ case 'transfer':stateChange(()=>G.transfer(s,v),'부대를 이동했습니다.');break;
+ case 'rest':stateChange(()=>G.rest(s),'부대 휴식 완료');break;
+ case 'upgrade':{let [id,k]=v.split('|');stateChange(()=>G.upgrade(s,id,k,selectedActor(id)),'개발 완료');break;}
+ case 'train':stateChange(()=>G.trainTroops(s,v,selectedActor(v)),'군사 훈련 완료 · 행동력 소모');break;
+ case 'allocate':{const input=$('troops-'+v);if(!input||input.value.trim()==='')throw Error('배정할 병력 수를 입력하세요.');stateChange(()=>G.allocateTroops(s,v,Number(input.value)),'병력 배정 완료');break;}
+ case 'allocate-max':{const h=G.hero(s,v);stateChange(()=>G.allocateTroops(s,v,Math.min(G.commandCapacity(h),(h.troops||0)+G.reserveTroops(s,h.city))),'최대 병력 배정 완료');break;}
+ case 'allocate-zero':stateChange(()=>G.allocateTroops(s,v,0),'미배정 병력으로 반환 완료');break;
+ case 'allocate-auto':stateChange(()=>G.autoAllocateTroops(s,v),'미배정 병력 자동 배정 완료');break;
+ case 'troops':stateChange(()=>G.recruitTroops(s,v,selectedActor(v)),'병력 모집 완료');break;
+ case 'appoint':{let [c,h]=v.split('|');stateChange(()=>G.appoint(s,c,h),'성주 임명 완료');break;}
+ case 'recruit':{let h=G.hero(s,v),actor=G.hero(s,selectedActor(h.city)),chance=G.recruitChance(actor);
+ confirm('재야 장수 등용',actor.name+' (매력 '+actor.charm+') → '+h.name+'<br>등용 성공률 '+chance+'%. 시도 시 금화 180과 '+actor.name+'의 행동력 1을 소모합니다. 거절되어도 소모됩니다.',()=>{
+  let result;stateChange(()=>{result=G.recruit(s,v,actor.id);});
+  showModal(result.won?'YES · 등용 성공':'NO · 등용 거절','<p>'+esc(result.msg)+'</p><p class="subtle">성공률 '+result.chance+'% · 이번 달 담당 장수 행동 완료</p><div class="modal-footer">'+button('확인','close','','primary')+'</div>');
+ },'등용 시도');break;}
+ case 'gift':stateChange(()=>G.gift(s,v),'포상 완료');break;
+ case 'buy':stateChange(()=>G.buy(s,v),'장비 구매 완료');break;
+ case 'class':stateChange(()=>G.changeClass(s,v,$('classSelect').value),'병종 전직 완료');break;
+ case 'dip':{let [id,cmd]=v.split('|'),actor=selectedActor(s.location);if(cmd==='war')confirm('선전포고',G.faction(id).name+'과(와)의 협정을 해제하고 적대 관계로 전환하시겠습니까?',()=>stateChange(()=>G.diplomacy(s,id,cmd,actor),'선전포고 완료'),'선전포고');else stateChange(()=>G.diplomacy(s,id,cmd,actor),'외교 명령 완료');break;}
+ case 'next':{const before=new Map(s.heroes.map(h=>[h.id,{faction:h.faction,capturedBy:h.capturedBy,city:h.city,ownCity:G.city(s,h.city)?.owner===s.player}]));stateChange(()=>G.nextTurn(s),'다음 달이 시작되었습니다.');
+ const changed=s.heroes.flatMap(h=>{const old=before.get(h.id);if(h.capturedBy===s.player&&!old.capturedBy)return [h.name+' · 적 사절 관문 포획'];if(old.faction===s.player&&h.faction!==s.player&&h.faction!=='free')return [h.name+' · '+G.faction(h.faction).name+'으로 귀순'];if(old.faction==='free'&&old.ownCity&&h.faction!==s.player&&h.faction!=='free')return [h.name+' · '+G.faction(h.faction).name+'에 등용됨'];return [];});
+ if(changed.length)showModal('이번 달 장수 변동',changed.map(v=>'<div class="log-line">'+esc(v)+'</div>').join('')+'<div class="modal-footer">'+button('확인','close','','primary')+'</div>');break;}
+ case 'hunt':showHunt();break;
+ case 'start-hunt':start('hunt',s.location,Number(v));break;
+ case 'siege':{let c=G.city(s,v);confirm(c.name+' 공략','적 성주를 격파하면 성을 점령할 수 있습니다. 배정 병력 '+fmt(G.partyTroops(s))+'명이 출전합니다. 군량 '+G.battleCost(s,'siege').food+' 및 출전 장수 전원의 행동력 1을 소모합니다. 화친·동맹 관계에서는 공격할 수 없습니다.',()=>start('siege',v,1),'출전');break;}
+ case 'battle-mode':battleMode=v;renderBattle();break;
+ case 'battle-select':selectBattle(v);break;
+ case 'wait':{let b=s.battle,u=b?.units.find(x=>x.id===battleSel&&x.side==='ally'&&x.hp>0);if(b?.phase==='player'&&!b.outcome&&u&&!u.done){u.done=true;G.addCombat(b,u.name+' 대기');finishAllyAction();}break;}
+ case 'enemy-turn':enemyTurn();break;
+ case 'retreat':confirm('전투 퇴각','이번 전투를 포기하고 성으로 돌아갑니다. 전투에서 잃은 병력과 퇴각 시 남은 병력의 약 10%를 잃습니다.',()=>{let r=G.finishBattle(s,'retreat');chosenCity=s.location;save();render();toast(r.msg);},'퇴각');break;
+ case 'help':help();break;
+ case 'settings':settings();break;
+ case 'save':save(true);break;
+ case 'export':download();break;
+ case 'import':$('importFile').click();break;
+ case 'new':confirm('새로운 천하','현재 브라우저의 진행은 새 게임을 시작하면 덮어씁니다. 미리 JSON 백업을 내려받는 것을 권장합니다.',()=>{boot=false;showStart();},'세력 선택');break;
+ case 'choose-faction':{let name=$('lordName')?.value||'';chosenFaction=v;showStart();$('lordName').value=name;break;}
+ case 'start':{let name=$('lordName')?.value||'';s=G.newGame(chosenFaction,name);for(const k of Object.keys(actorByCity))delete actorByCity[k];boot=false;locked=false;chosenCity=s.location;chosenHero=s.party[0];tab='map';closeModal();save();render();toast('새로운 천하가 열렸습니다.');break;}
+ case 'close':if(boot)return;closeModal();break;
+ case 'confirm':{let fn=confirmFn;closeModal();if(fn)fn();break;}
+ }}
+ document.addEventListener('click',e=>{let t=e.target.closest('[data-tab],[data-act]');if(!t||t.disabled)return;try{if(t.dataset.tab){if(s.battle)return;tab=t.dataset.tab;render();}else handle(t.dataset.act,t.dataset.value||'');}catch(err){toast(err.message||'명령을 실행할 수 없습니다.',true);}});
+ document.addEventListener('change',e=>{try{if(e.target.id==='missionActor'){showMission(missionCity,e.target.value);}if(e.target.dataset.actorCity){actorByCity[e.target.dataset.actorCity]=e.target.value;render();}if(e.target.id==='citySelect'){chosenCity=e.target.value;renderCity();}if(e.target.dataset.equip){stateChange(()=>G.equip(s,chosenHero,e.target.dataset.equip,e.target.value),'장비 변경 완료');}}catch(err){toast(err.message,true);render();}});
+ $('importFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{if(f.size>3000000)throw Error('백업 파일이 너무 큽니다.');let data=JSON.parse(await f.text());if(!G.validSave(data))throw Error('이 게임의 올바른 백업 파일이 아닙니다.');confirm('저장 데이터 불러오기','현재 진행을 불러온 저장 데이터로 교체하시겠습니까?',()=>{s=G.normalizeSave(data);for(const k of Object.keys(actorByCity))delete actorByCity[k];boot=false;chosenCity=s.location;chosenHero=s.party[0];battleSel=null;locked=false;save();render();resumeBattle();toast('백업을 불러왔습니다.');},'불러오기');}catch(err){toast(err.message,true);}});
+ M.addEventListener('cancel',e=>{if(boot)e.preventDefault();});
+ render();if(boot)showStart();else{save();resumeBattle();}
+})();
