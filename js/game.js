@@ -72,8 +72,17 @@ function actionParty(s){
  if(p.length!==s.party.length)throw Error('행동을 완료한 장수를 출전 부대에서 제외하세요.');
  return p;
 }
+const makeHero=h=>({...h,city:h.city||faction(h.faction).home,level:1,xp:0,loyalty:h.faction==='free'?50:h.name===faction(h.faction)?.lord?100:55+Array.from(h.id).reduce((n,c)=>n+c.charCodeAt(0),0)%36,alive:true,capturedBy:null,troops:0,injured:0,lastActTurn:0,lastAction:'',equip:{weapon:null,armor:null,horse:null,relic:null}});
 function normalizeSave(s){
  s.intel??={};
+ // 017/earlier: preserve all existing officers, cities, progress, and battle.
+ // Only the new unaffiliated officers are appended; never reset existing officers.
+ if(s.heroes.length===D.legacyPeopleCount){
+  const ids=new Set(s.heroes.map(h=>h.id));
+  const additions=D.people.slice(D.legacyPeopleCount).filter(h=>!ids.has(h.id));
+  s.heroes.push(...additions.map(makeHero));
+  log(s,'장수 확장: 재야 장수 '+additions.length+'명이 천하에 등장했습니다. 다른 성의 신규 명단은 다시 정찰하세요.');
+ }
  const legacy=new Set(s.heroes.filter(h=>h.troops===undefined).map(h=>h.id));
  for(const h of s.heroes){h.lastActTurn??=0;h.lastAction??='';h.capturedBy??=null;h.troops??=0;}
  for(const c of s.cities){c.training??=40;if(legacy.size)assignReserve(s,c.id,Math.max(0,Math.floor(c.garrison*.72)-assignedTroops(s,c.id)),stationed(s,c.id).filter(h=>legacy.has(h.id)));}
@@ -91,7 +100,7 @@ const giveItem=(s,id,n=1)=>s.inventory[id]=(s.inventory[id]||0)+n;
 function newGame(player='shu',name=''){
  const f=faction(player);if(!f||player==='neutral')throw Error('세력을 선택하세요.');
  const cities=D.cities.map(c=>({...c,pop:c.grade*2500+4500,food:0,garrison:70+c.grade*35,training:40,farm:c.grade,trade:c.grade,wall:c.grade,barracks:1,loyalty:78,governor:null}));
- const heroes=D.people.map(h=>({...h,city:h.city||faction(h.faction).home,level:1,xp:0,loyalty:h.faction==='free'?50:h.name===faction(h.faction)?.lord?100:55+Array.from(h.id).reduce((n,c)=>n+c.charCodeAt(0),0)%36,alive:true,capturedBy:null,troops:0,injured:0,lastActTurn:0,lastAction:'',equip:{weapon:null,armor:null,horse:null,relic:null}}));
+ const heroes=D.people.map(makeHero);
  const s={version:1,player,lord:name.trim()||f.lord,turn:1,gold:1200,food:1500,wood:340,iron:180,cities,heroes,location:f.home,party:heroes.filter(h=>h.faction===player).slice(0,4).map(h=>h.id),relations:{},ai:{},intel:{},inventory:{iron:1,leather:1,horse:1,talisman:1},log:[],wins:0,hunts:0,losses:0,battle:null,status:'playing'};
  for(const fa of D.factions.filter(x=>x.id!=='neutral'&&x.id!==player)){s.relations[fa.id]={type:'neutral',value:30,until:0};s.ai[fa.id]={gold:600,food:750};}
  for(const c of cities){const h=heroes.find(h=>h.faction===c.owner&&h.city===c.id);c.governor=h?.id||null;assignReserve(s,c.id,Math.floor(c.garrison*.72));}
@@ -338,14 +347,17 @@ function finishBattle(s,outcome){const b=s.battle;if(!b)return;let c=city(s,b.ta
  }else {s.losses++;for(const u of b.units.filter(u=>u.side==='ally')){const h=hero(s,u.hero);if(u.hp===0||outcome==='lost')h.injured=2;else h.injured=Math.max(h.injured,1);}
  let msg=(outcome==='retreat'?'퇴각했습니다.':'패배했습니다. 장수들이 부상당했습니다.')+' 아군 병력 손실 '+losses+'명.';log(s,msg);s.battle=null;return {won:false,msg,losses,enemyLoss};}}
 function validSave(s){
- if(!s||s.version!==1||!D.factions.some(f=>f.id===s.player&&f.id!=='neutral')||typeof s.lord!=='string'||s.lord.length>40||!Array.isArray(s.cities)||s.cities.length!==D.cities.length||!Array.isArray(s.heroes)||s.heroes.length!==D.people.length||!Array.isArray(s.party)||s.party.length>5||new Set(s.party).size!==s.party.length)return false;
+ if(!s||s.version!==1||!D.factions.some(f=>f.id===s.player&&f.id!=='neutral')||typeof s.lord!=='string'||s.lord.length>40||!Array.isArray(s.cities)||s.cities.length!==D.cities.length||!Array.isArray(s.heroes)||![D.legacyPeopleCount,D.people.length].includes(s.heroes.length)||!Array.isArray(s.party)||s.party.length>5||new Set(s.party).size!==s.party.length)return false;
+ const rosterIds=new Set(s.heroes.map(h=>h?.id));
+ const expectedRoster=s.heroes.length===D.legacyPeopleCount?D.people.slice(0,D.legacyPeopleCount):D.people;
+ if(rosterIds.size!==expectedRoster.length||!expectedRoster.every(h=>rosterIds.has(h.id)))return false;
  const num=(x,a=0,b=1e9)=>Number.isFinite(x)&&x>=a&&x<=b;
- const fid=x=>D.factions.some(f=>f.id===x),cid=x=>D.cities.some(c=>c.id===x),hid=x=>D.people.some(h=>h.id===x);
+ const fid=x=>D.factions.some(f=>f.id===x),cid=x=>D.cities.some(c=>c.id===x),hid=x=>rosterIds.has(x);
  if(!['gold','food','wood','iron','turn','wins','hunts','losses'].every(k=>num(s[k],k==='turn'?1:0))||!cid(s.location)||!['playing','won','lost'].includes(s.status)||!s.relations||!s.inventory||!s.ai||!Array.isArray(s.log))return false;
  if(new Set(s.cities.map(c=>c.id)).size!==D.cities.length||!s.cities.every(c=>{let d=byId(D.cities,c.id);return d&&c.name===d.name&&c.x===d.x&&c.y===d.y&&c.terrain===d.terrain&&c.grade===d.grade&&fid(c.owner)&&['pop','garrison','loyalty'].every(k=>num(c[k]))&&(c.training===undefined||Number.isInteger(c.training)&&num(c.training,0,100))&&['farm','trade','wall','barracks'].every(k=>num(c[k],1,10))&&(c.governor===null||hid(c.governor));}))return false;
- if(new Set(s.heroes.map(h=>h.id)).size!==D.people.length||!s.heroes.every(h=>{let d=byId(D.people,h.id);return d&&h.name===d.name&&h.war===d.war&&h.intel===d.intel&&h.charm===d.charm&&(fid(h.faction)||h.faction==='free')&&cid(h.city)&&Object.hasOwn(D.classes,h.cls)&&typeof h.alive==='boolean'&&(h.capturedBy===undefined||h.capturedBy===null||fid(h.capturedBy)&&h.capturedBy!==h.faction&&city(s,h.city)?.owner===h.capturedBy)&&num(h.level,1,9999)&&(h.troops===undefined||Number.isInteger(h.troops)&&num(h.troops,0,commandCapacity(h))&&(h.troops===0||available(h)&&city(s,h.city)?.owner===h.faction&&h.faction!=='free'&&h.faction!=='neutral'))&&num(h.xp)&&num(h.loyalty,0,100)&&num(h.injured,0,2)&&(h.lastActTurn===undefined||Number.isInteger(h.lastActTurn)&&num(h.lastActTurn,0,s.turn))&&(h.lastAction===undefined||typeof h.lastAction==='string'&&h.lastAction.length<=40)&&h.equip&&['weapon','armor','horse','relic'].every(k=>h.equip[k]===null||doItem(h.equip[k])?.type===k);}))return false;
+ if(!s.heroes.every(h=>{let d=byId(D.people,h.id);return d&&h.name===d.name&&h.war===d.war&&h.intel===d.intel&&h.charm===d.charm&&(fid(h.faction)||h.faction==='free')&&cid(h.city)&&Object.hasOwn(D.classes,h.cls)&&typeof h.alive==='boolean'&&(h.capturedBy===undefined||h.capturedBy===null||fid(h.capturedBy)&&h.capturedBy!==h.faction&&city(s,h.city)?.owner===h.capturedBy)&&num(h.level,1,9999)&&(h.troops===undefined||Number.isInteger(h.troops)&&num(h.troops,0,commandCapacity(h))&&(h.troops===0||available(h)&&city(s,h.city)?.owner===h.faction&&h.faction!=='free'&&h.faction!=='neutral'))&&num(h.xp)&&num(h.loyalty,0,100)&&num(h.injured,0,2)&&(h.lastActTurn===undefined||Number.isInteger(h.lastActTurn)&&num(h.lastActTurn,0,s.turn))&&(h.lastAction===undefined||typeof h.lastAction==='string'&&h.lastAction.length<=40)&&h.equip&&['weapon','armor','horse','relic'].every(k=>h.equip[k]===null||doItem(h.equip[k])?.type===k);}))return false;
  if(!s.cities.every(c=>assignedTroops(s,c.id)<=c.garrison))return false;
- if(s.intel!==undefined&&(!s.intel||typeof s.intel!=='object'||Array.isArray(s.intel)||!Object.entries(s.intel).every(([id,i])=>cid(id)&&i&&fid(i.owner)&&num(i.turn,1,s.turn)&&['garrison','pop','wall','trade','farm','barracks','loyalty'].every(k=>num(i[k]))&&(i.training===undefined||num(i.training,0,100))&&(i.assigned===undefined||num(i.assigned,0,i.garrison))&&(i.governor===null||hid(i.governor))&&['officers','free'].every(k=>Array.isArray(i[k])&&i[k].length<=D.people.length&&i[k].every(h=>{const d=byId(D.people,h.id);return d&&h.name===d.name&&(fid(h.faction)||h.faction==='free')&&Object.hasOwn(D.classes,h.cls)&&num(h.loyalty,0,100)&&num(h.level,1,9999)&&(h.troops===undefined||Number.isInteger(h.troops)&&num(h.troops,0,commandCapacity(h)))&&h.war===d.war&&h.intel===d.intel&&h.charm===d.charm;})))))return false;
+ if(s.intel!==undefined&&(!s.intel||typeof s.intel!=='object'||Array.isArray(s.intel)||!Object.entries(s.intel).every(([id,i])=>cid(id)&&i&&fid(i.owner)&&num(i.turn,1,s.turn)&&['garrison','pop','wall','trade','farm','barracks','loyalty'].every(k=>num(i[k]))&&(i.training===undefined||num(i.training,0,100))&&(i.assigned===undefined||num(i.assigned,0,i.garrison))&&(i.governor===null||hid(i.governor))&&['officers','free'].every(k=>Array.isArray(i[k])&&i[k].length<=D.people.length&&i[k].every(h=>{const d=byId(D.people,h.id);return d&&hid(h.id)&&h.name===d.name&&(fid(h.faction)||h.faction==='free')&&Object.hasOwn(D.classes,h.cls)&&num(h.loyalty,0,100)&&num(h.level,1,9999)&&(h.troops===undefined||Number.isInteger(h.troops)&&num(h.troops,0,commandCapacity(h)))&&h.war===d.war&&h.intel===d.intel&&h.charm===d.charm;})))))return false;
  if(!s.party.every(hid)||!Object.entries(s.inventory).every(([k,v])=>doItem(k)&&num(v))||!s.log.every(l=>typeof l.msg==='string'&&num(l.turn,1)))return false;
  for(const f of D.factions.filter(f=>f.id!==s.player&&f.id!=='neutral')){let r=s.relations[f.id],a=s.ai[f.id];if(!r||!['neutral','truce','allied','war'].includes(r.type)||!num(r.value,0,100)||!num(r.until)||!a||!num(a.gold)||!num(a.food))return false;}
  if(s.battle){let b=s.battle;if(!['hunt','siege'].includes(b.mode)||!cid(b.target)||!cid(b.origin)||!['player','enemy'].includes(b.phase)||!num(b.turn,1,36)||b.w!==12||b.h!==9||!Array.isArray(b.cells)||b.cells.length!==108||!b.cells.every(t=>['grass','forest','hill','rock','water','road','stone','wall','fort'].includes(t))||!Array.isArray(b.units)||b.units.length>10||!Array.isArray(b.log)||!b.log.every(l=>typeof l==='string')||![null,'won','lost'].includes(b.outcome))return false;
