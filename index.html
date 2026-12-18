@@ -7,12 +7,11 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
 <link rel="shortcut icon" href="favicon.ico">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<link rel="stylesheet" href="css/style.css?v=025">
-<script defer src="js/sprites.js?v=006"></script><script defer src="js/data.js?v=022"></script><script defer src="js/game.js?v=025"></script><script defer src="js/map.js?v=006"></script><script defer src="js/battle.js?v=022"></script><script defer src="js/ui.js?v=025"></script>
+<meta name="game-build" content="027">
 </head>
 <body>
 <header class="topbar game-hud" id="topbar">
- <a class="brand" href="./" aria-label="삼별천하 홈"><span class="brand-mark">✦</span><b>삼별천하</b></a>
+ <div class="brand-group"><a class="brand" href="./" aria-label="삼별천하 홈"><span class="brand-mark">✦</span><b>삼별천하</b></a><button id="refreshAssets" class="refresh-assets" type="button" title="최신 파일 갱신 (저장 유지)" aria-label="최신 파일 갱신 및 새로고침 (게임 저장 유지)"><svg width="14" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg></button></div>
  <div id="date" class="date"></div>
  <div id="resourceBar" class="resources"></div>
  <div class="top-actions"><button class="quiet" data-act="menu" aria-label="게임 메뉴">☰ 메뉴</button><button class="primary" data-act="next" id="nextBtn">다음 달 ›</button></div>
@@ -20,9 +19,77 @@
 <nav id="tabs" class="tabs" aria-label="게임 메뉴">
  <button data-tab="map" class="active">천하 지도</button><button data-tab="city">성 경영</button><button data-tab="heroes">장수·장비</button><button data-tab="diplomacy">외교</button><button data-tab="log">연대기</button>
 </nav>
-<main id="app" tabindex="-1"></main>
+<main id="app" tabindex="-1" aria-busy="true"><div class="boot-status">최신 게임 파일 확인 중…</div></main>
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="modal"><div id="modalBody"></div></dialog>
 <input hidden type="file" id="importFile" accept=".json,application/json">
 <noscript>이 게임을 실행하려면 JavaScript를 활성화하십시오.</noscript>
+<script id="gameBootstrap">
+(() => {
+ 'use strict';
+ const BUILD='027';
+ // ASSET_MANIFEST_BEGIN
+ const assets = [
+  {
+    "path": "css/style.css",
+    "sha256": "sha256-NEl4+qHTdJyiRaB479mMWUSi/N864dWkb3f7lcTpP7I="
+  },
+  {
+    "path": "js/sprites.js",
+    "sha256": "sha256-MoEswAyUHIm/MbP4nWSQlD9fMrVwn22bFcpviKa+eSw="
+  },
+  {
+    "path": "js/data.js",
+    "sha256": "sha256-DOp64yZM8PFVBn6oWjZZtapu1VIie2FtaeuuQBSeRn4="
+  },
+  {
+    "path": "js/game.js",
+    "sha256": "sha256-Ixwa/aVwUC4JgRUdfGKOBrx8RpGMRJw63NzZn02minc="
+  },
+  {
+    "path": "js/map.js",
+    "sha256": "sha256-KlPHsTdTpTzyGMbPHhWfRDT0+Cy2q5bxgswsdV3Es2I="
+  },
+  {
+    "path": "js/battle.js",
+    "sha256": "sha256-ApuAE1oanrvka5IdQU31jjGpLgHUQhGMcOdtDCd2F3M="
+  },
+  {
+    "path": "js/ui.js",
+    "sha256": "sha256-o+mz/pV+1LrnBmawAXx6IGeOCkYnEUZ2PCWPGshJhrQ="
+  }
+];
+ // ASSET_MANIFEST_END
+ const refresh=document.getElementById('refreshAssets'),app=document.getElementById('app');
+ const token=new URL(location.href).searchParams.get('_refresh');
+ const assetURL=path=>{const url=new URL(path,location.href);url.searchParams.set('v',BUILD);if(token)url.searchParams.set('_refresh',token);return url.href;};
+ // No localStorage/sessionStorage/CacheStorage clearing: the fresh URL bypasses old asset cache entries.
+ refresh.addEventListener('click',()=>{const next=new URL(location.href);next.searchParams.set('_refresh',String(Date.now()));refresh.disabled=true;location.replace(next.href);});
+ const fail=path=>{
+  app.removeAttribute('aria-busy');app.textContent='';
+  const block=document.createElement('div');block.className='boot-status error';block.setAttribute('role','alert');
+  const heading=document.createElement('b');heading.textContent='게임 파일 버전 불일치 또는 다운로드 실패';
+  const msg=document.createElement('div');msg.textContent=path+' · 027 설치 파일과 일치하지 않습니다. 제목 옆 휴지통을 눌러 다시 확인하세요. 계속되면 최신 파일을 GitHub에 덮어쓰세요. 기존 저장은 삭제되지 않습니다.';
+  block.append(heading,msg);app.append(block);
+ };
+ const load=entry=>new Promise((resolve,reject)=>{
+  const css=entry.path.endsWith('.css'),el=document.createElement(css?'link':'script');
+  // SRI blocks stale/mismatched bytes even when a server returns HTTP 200 for an old file.
+  el.integrity=entry.sha256;el.crossOrigin='anonymous';
+  if(css){el.rel='stylesheet';el.href=assetURL(entry.path);}else{el.async=false;el.src=assetURL(entry.path);}
+  el.onload=()=>resolve();el.onerror=()=>reject(new Error(entry.path));
+  document.head.append(el);
+ });
+ (async()=>{
+  for(const entry of assets){
+   await load(entry);
+   if(entry.path==='js/data.js'&&window.DB?.build!==BUILD)throw new Error(entry.path);
+   if(entry.path==='js/game.js'&&(window.Game?.build!==BUILD||!window.Game.assertRelationData()))throw new Error(entry.path);
+   if(entry.path==='js/battle.js'&&window.Tactics?.build!==BUILD)throw new Error(entry.path);
+   if(entry.path==='js/ui.js'&&window.GameUIBuild!==BUILD)throw new Error(entry.path);
+  }
+  app.removeAttribute('aria-busy');
+ })().catch(err=>{console.error('삼별천하 파일 로딩 오류:',err);fail(err.message||'게임 파일');});
+})();
+</script>
 </body></html>
