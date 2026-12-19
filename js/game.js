@@ -178,7 +178,7 @@ function autoManage(s){for(const c of owned(s)){const h=hero(s,c.governor);if(!h
 
 const loyaltyFactor=c=>.65+.35*clamp(c.loyalty,0,100)/100;
 function income(s){let a={gold:0,food:0};for(const c of owned(s)){const gov=hero(s,c.governor),bonus=available(gov)&&gov.city===c.id&&gov.faction===s.player?Math.floor(gov.charm/5):0,f=loyaltyFactor(c);a.gold+=Math.round((55+c.trade*36+Math.floor(c.pop/300)+bonus)*f);a.food+=Math.round((110+c.farm*62+bonus)*f);a.food+=Math.round((22+c.farm*7)*f);a.gold+=Math.round((12+c.trade*5)*f);}return a;}
-function upgradeCost(c,k,h){const l=c[k],discount=1-(h?Math.min(.25,h.intel/400):0),ratios={farm:[.45,.55],trade:[1,0],wall:[.60,.40],barracks:[.45,.55]}[k];if(!ratios)throw Error('시설을 확인하세요.');const total=(180+l*100)*discount;return Object.fromEntries(['gold','food'].map((key,i)=>[key,Math.ceil(total*ratios[i])]));}
+function upgradeCost(c,k,h){const l=c[k],discount=1-(h?Math.min(.25,h.intel/400):0),ratios={farm:[.70,.30],trade:[.30,.70],wall:[.60,.40],barracks:[.45,.55]}[k];if(!ratios)throw Error('시설을 확인하세요.');const total=(180+l*100)*discount;return Object.fromEntries(['gold','food'].map((key,i)=>[key,Math.ceil(total*ratios[i])]));}
 const wallDefense=c=>Math.max(0,(c.wall||0)*2);
 const draftAmount=c=>Math.max(1,Math.round((65+c.barracks*12)*loyaltyFactor(c)));
 function monthlyBudget(s){const revenue=income(s),salary=activeHeroes(s).length*5,upkeep=owned(s).reduce((n,c)=>n+Math.ceil(c.garrison/8),0)+activeHeroes(s).length*4;return {revenue,salary,upkeep,net:{...revenue,gold:revenue.gold-salary,food:revenue.food-upkeep}};}
