@@ -34,6 +34,17 @@ const server=http.createServer((req,res)=>{
    const map=await page.locator('#worldCanvas').boundingBox();
    assert(map.x>=0&&map.y>=0&&map.x+map.width<=viewport.width+1&&map.y+map.height<=viewport.height+1);
   }
+  // 049: portrait map consumes the entire map-scroll box and the warning does not reflow it.
+  await page.setViewportSize({width:390,height:720});
+  const panelSize=async()=>({canvas:await page.locator('#worldCanvas').boundingBox(),scroll:await page.locator('.map-scroll').boundingBox(),dock:await page.locator('.command-dock').boundingBox(),note:await page.locator('.dock-note').boundingBox()});
+  const before=await panelSize();
+  assert(Math.abs(before.canvas.height-before.scroll.height)<=1,'portrait vertical map gap');
+  assert(Math.abs(before.canvas.width-before.scroll.width)<=1,'portrait horizontal map gap');
+  const commandWidths=await page.locator('.dock-actions button').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().width));
+  assert.equal(commandWidths.length,6);assert(Math.max(...commandWidths)-Math.min(...commandWidths)<=1);
+  await click('select-city','jiangzhou');
+  const after=await panelSize();assert(Math.abs(after.dock.height-before.dock.height)<=1,'warning changes dock height');assert(Math.abs(after.canvas.height-before.canvas.height)<=1,'warning changes map height');
+  await click('map-alert','jiangzhou');assert.match(await page.locator('#modalBody').innerText(),/주둔 장수 없음/);await click('close');await click('select-city','chengdu');
   await click('menu');await click('help');
   assert.equal(await page.locator('.help-class').count(),9);
   assert.match(await page.locator('#modalBody').innerText(),/적군 턴을 자동 진행/);

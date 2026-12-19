@@ -70,6 +70,28 @@ async function until(test){for(let i=0;i<250;i++){if(test())return;await new Pro
  const restored=boot(legacy);restored.tab('log');
  assert.match(restored.node('app').innerHTML,/식량 \+40 · 몸값 금화 300 · 활동 1 · 민심 · 농지 · 충성이 상승 · 훈련 \+5/);
  assert.equal(restored.state().log[0].msg,'군량 +40 · 몸값 300금 · 행동력 1 · 민충성 · 농경지 · 충성도가 상승 · 훈련도 +5');
+ // 049: warnings always use the existing status row; the full command still works.
+ const warnings=boot();warnings.click('start');
+ const mapHtml=ui=>ui.node('app').innerHTML;
+ const noteRow=ui=>mapHtml(ui).split('class="subtle dock-note"')[1];
+ assert(noteRow(warnings));assert.match(noteRow(warnings),/경보 없음/);
+ warnings.click('select-city','jiangzhou');
+ assert.match(noteRow(warnings),/data-act="map-alert" data-value="jiangzhou"/);
+ assert.match(noteRow(warnings),/! 무인/);
+ assert.doesNotMatch(mapHtml(warnings),/class="risk-alert"|class="raid-alert"/);
+ warnings.click('map-alert','jiangzhou');assert.match(warnings.modal(),/주둔 장수 없음/);
+ warnings.click('close');assert(!warnings.node('modal').open);
+ const raidSeed=warnings.state();raidSeed.raids.wei={from:'hanzhong',to:'jiangzhou',turn:raidSeed.turn+1};
+ const raid=boot(raidSeed);raid.click('select-city','jiangzhou');
+ assert.match(noteRow(raid),/침공 예고/);
+ raid.click('map-alert','jiangzhou');assert.match(raid.modal(),/다음 달 침공 경보/);
+ assert.doesNotMatch(mapHtml(raid),/class="raid-alert"/);
+ const defenseSeed=warnings.state();const invader=warnings.G.city(defenseSeed,'hanzhong');invader.owner='wei';invader.garrison=300;
+ defenseSeed.defenseQueue=[{faction:'wei',from:'hanzhong',to:'chengdu',turn:defenseSeed.turn}];
+ const defense=boot(defenseSeed);
+ assert.match(noteRow(defense),/data-act="defense"/);
+ assert.doesNotMatch(mapHtml(defense).split('class="subtle dock-note"')[0],/data-act="defense"/);
+ defense.click('defense');assert.match(defense.modal(),/방어 명령/);
  // Fresh game: select an explicit recruiter before attempting an offer.
  let city=boot();city.click('start');const recruitGold=city.state().gold;assert.equal((city.node('resourceBar').innerHTML.match(/class="resource"/g)||[]).length,2);assert.doesNotMatch(city.node('resourceBar').innerHTML,/목재|title="철"/);city.click('finance');assert.doesNotMatch(city.modal(),/목재|>철</);city.click('close');city.click('manage-recruit','chengdu');city.click('recruit','r018_020');assert.match(city.node('toast').textContent,/담당 장수/);
  city.change('chengdu','liubei');city.click('recruit','r018_020');assert.match(city.modal(),/유비.*매력 95.*허유/);city.click('confirm');

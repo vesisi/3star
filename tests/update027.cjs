@@ -47,7 +47,7 @@ async function loadBoot(failPath='',badMarker='',url='https://example.test/3star
  let stored='preserved-save';
  const document={getElementById:id=>id==='app'?app:refresh,createElement:element,head:{append(el){
   const u=new URL(el.src||el.href),entry=assets.find(a=>u.pathname.endsWith(a.path));
-  assert(entry);assert.equal(u.searchParams.get('v'),'048');assert.equal(el.integrity,entry.sha256);assert.equal(el.crossOrigin,'anonymous');
+  assert(entry);assert.equal(u.searchParams.get('v'),'049');assert.equal(el.integrity,entry.sha256);assert.equal(el.crossOrigin,'anonymous');
   if(url.includes('_refresh=123'))assert.equal(u.searchParams.get('_refresh'),'123');
   loaded.push(entry.path);
   Promise.resolve().then(()=>{
