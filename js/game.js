@@ -53,7 +53,7 @@ function autoAllocateTroops(s,cid){if(s.battle||s.status!=='playing'||city(s,cid
 }
 function trainingCost(c){return {gold:40,food:25+Math.ceil(c.garrison/10)};}
 function trainingGain(c,h){return Math.min(100-(c.training??40),10+Math.floor(h.war/20)+Math.floor(c.barracks/2));}
-function trainTroops(s,cid,hid){const h=actionHero(s,cid,hid),c=city(s,cid);if(c.garrison<=0)throw Error('훈련할 병력이 없습니다.');const gain=trainingGain(c,h);if(gain<=0)throw Error('훈련도가 이미 최대입니다.');pay(s,trainingCost(c));c.training+=gain;spendAction(s,h,'군사 훈련');merit(h,'training');log(s,h.name+'이(가) '+c.name+' 병력 '+c.garrison+'명을 훈련했습니다. 훈련도 +'+gain+' ('+c.training+'/100)');return gain;}
+function trainTroops(s,cid,hid){const h=actionHero(s,cid,hid),c=city(s,cid);if(c.garrison<=0)throw Error('훈련할 병력이 없습니다.');const gain=trainingGain(c,h);if(gain<=0)throw Error('훈련이 이미 최대입니다.');pay(s,trainingCost(c));c.training+=gain;spendAction(s,h,'군사 훈련');merit(h,'training');log(s,h.name+'이(가) '+c.name+' 병력 '+c.garrison+'명을 훈련했습니다. 훈련 +'+gain+' ('+c.training+'/100)');return gain;}
 function battleGroupCost(mode,p){return {food:(mode==='siege'?90+p.length*18:40+p.length*10)+(mode==='siege'?Math.ceil(p.reduce((n,h)=>n+(h.troops||0),0)/20):0)};}
 function battleCost(s,mode){return battleGroupCost(mode,readyParty(s));}
 function transferGroupCost(group){return {food:25*group.length+Math.ceil(group.reduce((n,h)=>n+(h.troops||0),0)/20)};}
@@ -170,7 +170,7 @@ function officerDeath(s,h,killer,reason='전사'){if(!h?.alive)return;const fid=
 function decorateBattle(s,b){
  for(const u of b.units){const h=hero(s,u.hero);if(!h)continue;u.ultimate??=ultimateFor(h);u.ultimateUsed??=false;u.trait=officerTrait(h);u.defeats??=0;u.attackBonus=0;u.defenseBonus=0;const companions=b.units.filter(v=>v!==u&&v.side===u.side&&v.hero&&v.hp>0);if(companions.some(v=>kinGroup(h.id,v.hero))){u.attackBonus+=.08;u.defenseBonus+=2;u.bond='가족';}if(companions.some(v=>oathGroup(h.id,v.hero))){u.attackBonus+=.12;u.defenseBonus+=2;u.bond=(u.bond?u.bond+' · ':'')+'의형제';}const foe=u.side==='ally'?b.enemyOwner:s.player;if(h.grudgeFaction===foe)u.attackBonus+=.10;if(u.trait==='용맹')u.attackBonus+=.04;if(u.trait==='지략')u.defenseBonus+=1;if(u.trait==='근면')u.attackBonus+=.02;}
 }
-function paySalaries(s,fid){const list=s.heroes.filter(h=>available(h)&&h.faction===fid),a=fid===s.player?s:s.ai[fid],cost=list.length*5;if(!a)return 0;if(a.gold<cost){for(const h of list)if(!isLord(h,s))h.loyalty=Math.max(0,h.loyalty-2);if(fid===s.player)log(s,'봉록 부족 · 군주 외 장수 충성도 -2');}const paid=Math.min(a.gold,cost);a.gold-=paid;return paid;}
+function paySalaries(s,fid){const list=s.heroes.filter(h=>available(h)&&h.faction===fid),a=fid===s.player?s:s.ai[fid],cost=list.length*5;if(!a)return 0;if(a.gold<cost){for(const h of list)if(!isLord(h,s))h.loyalty=Math.max(0,h.loyalty-2);if(fid===s.player)log(s,'봉록 부족 · 군주 외 장수 충성 -2');}const paid=Math.min(a.gold,cost);a.gold-=paid;return paid;}
 function specialty(cid){const c=byId(D.cities,cid);return ({산악:'steel',동굴:'talisman',숲:'bow',초원:'horse',평야:'iron'})[c?.terrain]||'iron';}
 function shopPrice(cid,id){const it=doItem(id);return it?Math.round(it.cost*(specialty(cid)===id?0.85:1)):0;}
 function setAuto(s,cid,order){const c=city(s,cid);if(s.battle||s.status!=='playing'||c?.owner!==s.player||!['none','develop','train','recruit','draft','balanced'].includes(order))throw Error('자동 경영 명령을 확인하세요.');c.autoOrder=order;}
@@ -216,7 +216,7 @@ function detachGovernor(s,h){for(const c of s.cities)if(c.governor===h.id)c.gove
 function capture(s,h,cid){const c=city(s,cid);detachGovernor(s,h);h.troops=0;h.capturedBy=c.owner;h.city=cid;h.lastPrisonerAttempt??=0;recordHero(s,h,c.name+'에서 포로가 됨');s.party=s.party.filter(id=>id!==h.id);}
 function returnPrisoner(s,h){const destination=s.cities.find(c=>c.owner===h.faction&&c.id===faction(h.faction)?.home)||s.cities.find(c=>c.owner===h.faction);h.capturedBy=null;h.troops=0;if(destination)h.city=destination.id;else h.faction='free';h.lastActTurn=s.turn;h.lastAction='포로 석방';recordHero(s,h,destination?destination.name+'으로 귀환':'재야 장수로 석방');}
 function freeConqueredPrisoners(s,cid,old){for(const h of s.heroes.filter(h=>h.alive&&h.city===cid&&h.capturedBy===old)){returnPrisoner(s,h);log(s,h.name+'이(가) 성 함락으로 석방되었습니다.');}}
-function ransom(s,id){const h=hero(s,id);if(!h?.alive||h.faction!==s.player||!h.capturedBy)throw Error('구출할 아군 포로가 없습니다.');pay(s,{gold:300});returnPrisoner(s,h);log(s,h.name+'이(가) 몸값 300금으로 귀환했습니다.');}
+function ransom(s,id){const h=hero(s,id);if(!h?.alive||h.faction!==s.player||!h.capturedBy)throw Error('구출할 아군 포로가 없습니다.');pay(s,{gold:300});returnPrisoner(s,h);log(s,h.name+'이(가) 몸값 금화 300으로 귀환했습니다.');}
 function ownPrisoner(s,id){if(s.battle||s.status!=='playing'||s.defenseQueue?.length)throw Error('현재 포로 명령을 실행할 수 없습니다.');const h=hero(s,id);if(!h?.alive||h.capturedBy!==s.player||city(s,h.city)?.owner!==s.player)throw Error('억류 중인 포로가 없습니다.');return h;}
 function releasePrisoner(s,id){const h=ownPrisoner(s,id);returnPrisoner(s,h);log(s,h.name+'을(를) 석방했습니다. '+(h.faction==='free'?'재야 장수 전환':city(s,h.city).name+'으로 귀환'));}
 function prisonerActor(s,h){return readyHeroes(s,h.city).sort((a,b)=>b.charm-a.charm||a.id.localeCompare(b.id))[0]||null;}
@@ -259,7 +259,7 @@ function poach(s,id,hid){
  const target=hero(s,id);if(!available(target)||target.faction===s.player||target.faction==='free'||target.faction==='neutral')throw Error('회유 대상이 변경되었습니다. 정찰 정보를 갱신하세요.');
  const c=city(s,target.city),actor=missionActor(s,c.id,hid),intel=knownIntel(s,c.id);
  if(c.owner!==target.faction||!freshIntel(s,c.id)||!intel.officers.some(h=>h.id===id))throw Error('먼저 이 성을 정찰하세요.');
- if(!poachChance(actor,target,s))throw Error('군주 또는 충성도 100인 장수는 회유할 수 없습니다.');
+ if(!poachChance(actor,target,s))throw Error('군주 또는 충성 100인 장수는 회유할 수 없습니다.');
  return missionResult(s,actor,c.id,'poach',target);
 }
 // One AI emissary can travel to a nearby player city in each faction's monthly phase.
@@ -277,10 +277,10 @@ function aiRecruitMission(s,fid){
 }
 function ownOfficer(s,id){if(s.battle||s.status!=='playing')throw Error('현재 명령을 실행할 수 없습니다.');const h=hero(s,id);if(!available(h)||h.faction!==s.player||city(s,h.city)?.owner!==s.player)throw Error('아군 성에 있는 장수만 가능합니다.');return h;}
 function rewardGain(s,h,item=null){const c=city(s,h.city),gov=hero(s,c.governor),charm=available(gov)&&gov.city===c.id&&gov.faction===c.owner?gov.charm:50;return item?Math.max(1,Math.round(Math.max(10,Math.min(30,item.cost/20))*(.5+charm/100))):Math.max(1,Math.round(charm/5));}
-function rewardItem(s,hid,id){const h=ownOfficer(s,hid),item=doItem(id);if(!item||item.type==='consumable'||!(s.inventory[id]>0))throw Error('보유한 상품이 없습니다.');if(h.loyalty>=100)throw Error('충성도가 이미 최대입니다.');s.inventory[id]--;h.loyalty=clamp(h.loyalty+rewardGain(s,h,item),0,100);log(s,h.name+'에게 '+item.name+'을(를) 포상했습니다.');}
-function gift(s,id){let h=ownOfficer(s,id);if(h.loyalty>=100)throw Error('충성도가 이미 최대입니다.');pay(s,{gold:80});h.loyalty=clamp(h.loyalty+rewardGain(s,h),0,100);log(s,h.name+'에게 포상했습니다.');}
+function rewardItem(s,hid,id){const h=ownOfficer(s,hid),item=doItem(id);if(!item||item.type==='consumable'||!(s.inventory[id]>0))throw Error('보유한 상품이 없습니다.');if(h.loyalty>=100)throw Error('충성이 이미 최대입니다.');s.inventory[id]--;h.loyalty=clamp(h.loyalty+rewardGain(s,h,item),0,100);log(s,h.name+'에게 '+item.name+'을(를) 포상했습니다.');}
+function gift(s,id){let h=ownOfficer(s,id);if(h.loyalty>=100)throw Error('충성이 이미 최대입니다.');pay(s,{gold:80});h.loyalty=clamp(h.loyalty+rewardGain(s,h),0,100);log(s,h.name+'에게 포상했습니다.');}
 function autoAllocateAll(s){if(s.battle||s.status!=='playing')throw Error('현재 명령을 실행할 수 없습니다.');let n=0;for(const c of owned(s))n+=assignReserve(s,c.id);if(!n)throw Error('배정할 병력이 없습니다.');log(s,'전 성 병력 자동 배정 · '+n+'명');return n;}
-function rewardMany(s,ids){if(!Array.isArray(ids)||!ids.length||new Set(ids).size!==ids.length)throw Error('포상할 장수를 선택하세요.');const hs=ids.map(id=>ownOfficer(s,id));if(hs.some(h=>h.loyalty>=100))throw Error('충성도 최대 장수는 제외하세요.');pay(s,{gold:80*hs.length});for(const h of hs){h.loyalty=clamp(h.loyalty+rewardGain(s,h),0,100);recordHero(s,h,'일괄 금화 포상');}log(s,'일괄 포상 · '+hs.length+'명');return hs.length;}
+function rewardMany(s,ids){if(!Array.isArray(ids)||!ids.length||new Set(ids).size!==ids.length)throw Error('포상할 장수를 선택하세요.');const hs=ids.map(id=>ownOfficer(s,id));if(hs.some(h=>h.loyalty>=100))throw Error('충성 최대 장수는 제외하세요.');pay(s,{gold:80*hs.length});for(const h of hs){h.loyalty=clamp(h.loyalty+rewardGain(s,h),0,100);recordHero(s,h,'일괄 금화 포상');}log(s,'일괄 포상 · '+hs.length+'명');return hs.length;}
 function autoAppointAll(s){if(s.battle||s.status!=='playing')throw Error('현재 명령을 실행할 수 없습니다.');let n=0;for(const c of owned(s)){const current=hero(s,c.governor);if(available(current)&&current.city===c.id&&current.faction===s.player)continue;const h=readyHeroes(s,c.id).sort((a,b)=>b.intel+b.charm-a.intel-a.charm)[0];if(h){appoint(s,c.id,h.id);n++;}}if(!n)throw Error('임명할 빈 성주 자리 또는 행동 가능 장수가 없습니다.');return n;}
 function changeClass(s,id,cls){const h=hero(s,id);if(!h||h.faction!==s.player||!D.classes[cls]||h.cls===cls)throw Error('병종을 확인하세요.');actionHero(s,h.city,id);pay(s,{gold:120});h.cls=cls;syncVitals(h);spendAction(s,h,'병종 전직');log(s,h.name+'의 병종을 '+D.classes[cls].name+'(으)로 변경했습니다.');}
 function buy(s,id,cid=s.location){let it=doItem(id);if(!it)throw Error('장비가 없습니다.');if(s.battle||s.status!=='playing'||city(s,cid)?.owner!==s.player)throw Error('아군 성에서만 구매할 수 있습니다.');pay(s,{gold:shopPrice(cid,id)});giveItem(s,id);log(s,it.name+'을(를) 구입했습니다.');}
@@ -366,7 +366,7 @@ function nextTurn(s){assertRelationData();if(s.status!=='playing'||s.battle||s.d
  for(const h of s.heroes.filter(h=>h.alive&&h.appeared)){recover(h);h.injured=Math.max(0,h.injured-1);}emerge(s);processRelations(s);const salary=paySalaries(s,s.player);
  for(const [id,r] of Object.entries(s.relations)){if(r.until&&s.turn>=r.until){r.type='neutral';r.until=0;log(s,faction(id).name+'과(와)의 협정이 만료되었습니다.');}}
  const upkeep=Math.min(s.food,budget.upkeep);s.food-=upkeep;s.monthReport={turn:s.turn,revenue:inc,salary,upkeep,previousExpenses,net:{...inc,gold:inc.gold-salary,food:inc.food-upkeep}};
- log(s,'새 달: 금화 +'+inc.gold+' · 봉록 -'+salary+', 군량 +'+(inc.food-upkeep)+' · 장수 HP·MP 최대치의 10% 회복.');autoManage(s);aiTurn(s);for(const f of D.factions)succession(s,f.id);cleanDefenseQueue(s);updateStatus(s);
+ log(s,'새 달: 금화 +'+inc.gold+' · 봉록 -'+salary+', 식량 +'+(inc.food-upkeep)+' · 장수 HP·MP 최대치의 10% 회복.');autoManage(s);aiTurn(s);for(const f of D.factions)succession(s,f.id);cleanDefenseQueue(s);updateStatus(s);
  s.party=readyParty(s).map(h=>h.id);
  if(!s.party.length)s.party=readyHeroes(s).slice(0,5).map(h=>h.id);
 }
@@ -485,7 +485,7 @@ function finishBattle(s,outcome){const b=s.battle;if(!b)return;if(b.mode==='defe
  for(const h of s.heroes.filter(h=>h.faction===old&&h.city===c.id&&available(h))){h.troops=0;h.faction='free';}
  const participants=b.units.filter(u=>u.side==='ally').map(u=>u.hero);const moving=participants.map(id=>hero(s,id)).filter(h=>h?.city===home.id);if(moving.some(h=>h.id===home.governor))home.governor=null;moveTroops(s,home,c,moving);s.location=c.id;s.party=[];c.governor=participants.find(id=>hero(s,id)?.alive)||null;log(s,c.name+'을(를) 점령했습니다!');}
  else s.hunts++;
- let msg='승리! 금화 +'+gold+' · 군량 +'+food+' · '+doItem(loot).name+' 획득'+(b.mode==='siege'?' · 아군 병력 손실 '+losses+'명 · 적 전투 손실 '+enemyLoss+'명':' · 정규군 손실 없음');log(s,msg);s.battle=null;for(const f of D.factions)succession(s,f.id);updateStatus(s);return {won:true,msg,loot,losses,enemyLoss};
+ let msg='승리! 금화 +'+gold+' · 식량 +'+food+' · '+doItem(loot).name+' 획득'+(b.mode==='siege'?' · 아군 병력 손실 '+losses+'명 · 적 전투 손실 '+enemyLoss+'명':' · 정규군 손실 없음');log(s,msg);s.battle=null;for(const f of D.factions)succession(s,f.id);updateStatus(s);return {won:true,msg,loot,losses,enemyLoss};
  }else {s.losses++;for(const u of b.units.filter(u=>u.side==='ally')){const h=hero(s,u.hero);if(u.hp===0||outcome==='lost')h.injured=2;else h.injured=Math.max(h.injured,1);}
  if(b.mode==='siege'&&outcome==='lost')for(const u of b.units.filter(u=>u.side==='ally'&&u.hp===0&&u.hero)){const h=hero(s,u.hero);if(available(h)){capture(s,h,c.id);log(s,h.name+'이(가) 적군 포로가 되었습니다.');}}
  let msg=(outcome==='retreat'?'퇴각했습니다.':b.mode==='siege'?'패배했습니다. 쓰러진 장수는 적군 포로가 되었습니다.':'패배했습니다. 장수들이 부상당했습니다.')+(b.mode==='siege'?' 아군 병력 손실 '+losses+'명.':' 정규군 손실 없음.');log(s,msg);s.battle=null;return {won:false,msg,losses,enemyLoss};}}
@@ -496,7 +496,7 @@ function defenseUnit(h,id,name,side,base,cls,troops,assigned,training,wall=0){co
 function defensePlacement(b,side,units,span){for(let i=0;i<units.length;i++){const row=i%b.h, col=Math.floor(i/b.h);units[i].x=side==='ally'?1+col:b.w-2-col;units[i].y=(row+Math.floor(b.h/2))%b.h;b.cells[units[i].y*b.w+units[i].x]=side==='ally'?'stone':'grass';}}
 function startDefense(s){
  assertRelationData();
- if(s.battle||s.status!=='playing')throw Error('현재 방어전을 시작할 수 없습니다.');cleanDefenseQueue(s);const o=defenseOptions(s);if(!o)throw Error('현재 침공이 없습니다.');const {q,home,from,local,attack}=o;if(s.food<o.food)throw Error('지원군 군량이 부족합니다.');
+ if(s.battle||s.status!=='playing')throw Error('현재 방어전을 시작할 수 없습니다.');cleanDefenseQueue(s);const o=defenseOptions(s);if(!o)throw Error('현재 침공이 없습니다.');const {q,home,from,local,attack}=o;if(s.food<o.food)throw Error('지원군 식량이 부족합니다.');
  pay(s,{food:o.food});const allies=[],enemies=[],res=reserveTroops(s,home.id);
  // Unassigned garrison goes to the local defenders; a city with no officers uses militia.
  const distribute=(n,i,count)=>Math.floor(n/count)+(i<n%count?1:0);
@@ -518,7 +518,7 @@ function finishDefense(s,outcome){
   if(h){h.hp=Math.min(vitals(h).maxHp,u.hp);h.mp=Math.min(vitals(h).maxMp,u.mp);h.troops=Math.max(0,(h.troops||0)-Math.min(u.originalAssigned,Math.round(lost*u.originalAssigned/Math.max(1,u.maxTroops))));h.injured=u.hp<=0?2:0;if(won&&u.side==='ally')xp(h,100);if(u.side==='enemy'&&u.hp>0&&h.alive)survivors.push([h,u]);}
  }
  from.garrison=Math.max(0,from.garrison-enemyLoss);
- if(won){for(const u of b.units.filter(u=>u.side==='enemy'&&u.hp===0&&u.hero)){const h=hero(s,u.hero);if(available(h)&&h.faction!==s.player){capture(s,h,home.id);log(s,h.name+'을(를) 포로로 잡았습니다.');}}s.wins++;s.gold+=120+home.wall*20;s.food+=40;log(s,home.name+' 방어 성공! 금화 +'+(120+home.wall*20)+' · 군량 +40');}
+ if(won){for(const u of b.units.filter(u=>u.side==='enemy'&&u.hp===0&&u.hero)){const h=hero(s,u.hero);if(available(h)&&h.faction!==s.player){capture(s,h,home.id);log(s,h.name+'을(를) 포로로 잡았습니다.');}}s.wins++;s.gold+=120+home.wall*20;s.food+=40;log(s,home.name+' 방어 성공! 금화 +'+(120+home.wall*20)+' · 식량 +40');}
  else {s.losses++;const old=home.owner,refuge=s.cities.find(c=>c.owner===old&&c.id!==home.id&&neighbors(home.id).includes(c.id))||s.cities.find(c=>c.owner===old&&c.id!==home.id),quality=home.training;const former=stationed(s,home.id);home.owner=attacking;home.loyalty=Math.min(home.loyalty,55);home.governor=null;home.autoOrder='none';home.garrison=0;home.training=from.training;freeConqueredPrisoners(s,home.id,old);
   for(const u of b.units.filter(u=>u.side==='ally'&&u.hp===0&&u.hero&&u.baseCity!==home.id)){const h=hero(s,u.hero);if(available(h)){capture(s,h,home.id);log(s,h.name+'이(가) 적군 포로가 되었습니다.');}}
   for(const h of former){if(vitals(h).hp===0){capture(s,h,home.id);log(s,h.name+'이(가) 적군 포로가 되었습니다.');continue;}if(refuge){addTroops(refuge,h.troops||0,quality);h.city=refuge.id;h.injured=Math.max(1,h.injured);}else{h.troops=0;h.faction='free';h.loyalty=45;}}
