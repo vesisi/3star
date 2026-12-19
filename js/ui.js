@@ -115,19 +115,38 @@ function setFullscreen(){let d=document.documentElement;if(!d||!d.requestFullscr
 function tabButtons(items,active,act){return '<div class="subtabs">'+items.map(([id,label])=>button(label,act,id,active===id?'selected':'')).join('')+'</div>';}
 function viewSection(id,current,body){return '<div class="view-section" '+(id!==current?'hidden':'')+'>'+body+'</div>';}
 function render(){renderTop();if(s.battle){renderBattle(true);return;}T.stop();if(tab==='map')renderMap();else if(tab==='city')renderCity();else if(tab==='heroes')renderHeroes();else if(tab==='diplomacy')renderDiplomacy();else A.innerHTML=panel('천하 연대기',logHtml(80));}
+// Map warnings live in the same status row whether or not an alert is active.
+function mapAlert(c){
+ if(!c||c.owner!==s.player)return null;
+ const incoming=Object.entries(s.raids||{}).filter(([,q])=>q.to===c.id).map(([id])=>G.faction(id)?.name||id);
+ const active=(s.defenseQueue||[]).filter(q=>q.to===c.id).map(q=>G.faction(q.faction)?.name||q.faction);
+ if(active.length)return {kind:'raid',label:'⚠ 침공 중',message:'현재 침공 중 · '+active.join(', ')+(incoming.length?' / 다음 달 침공 경보 · '+incoming.join(', '):'')};
+ if(incoming.length)return {kind:'raid',label:'⚠ 침공 예고',message:'다음 달 침공 경보 · '+incoming.join(', ')};
+ const risk=G.cityRisk(s,c);
+ if(risk==='empty')return {kind:'empty',label:'! 무인',message:'주둔 장수 없음 · 장수를 이동시키거나 등용하여 성을 방어하세요.'};
+ if(risk==='weak')return {kind:'weak',label:'△ 방어 취약',message:'국경 방어 취약 · 병력과 성벽을 보강하세요.'};
+ return null;
+}
+function showMapAlert(cid){
+ const c=G.city(s,cid),alert=mapAlert(c);
+ if(!c||!alert)return;
+ showModal(esc(c.name)+' · 경보','<div class="'+(alert.kind==='raid'?'raid-alert':'risk-alert')+'">'+esc(alert.message)+'</div><div class="modal-footer">'+button('확인','close','','primary small')+'</div>');
+}
 function renderMap(){
  let cur=G.city(s,s.location),sel=G.city(s,chosenCity)||cur;if(!sel)return;chosenCity=sel.id;
  let f=G.faction(sel.owner),own=sel.owner===s.player,ready=G.readyHeroes(s,sel.id).length,intel=G.knownIntel(s,sel.id);if(own)lastOwnCity=sel.id;
  const blocked=s.status!=='playing'||!!s.defenseQueue?.length;
  let pins=s.cities.map(c=>'<button class="map-pin '+(G.cityRisk(s,c)?'risk-'+G.cityRisk(s,c)+' ':'')+(c.id===sel.id?'chosen ':'')+(G.neighbors(sel.id).includes(c.id)?'adjacent':'')+'" style="left:clamp(20px,'+c.x+'%,calc(100% - 20px));top:clamp(12px,'+c.y+'%,calc(100% - 12px));--pin:'+G.faction(c.owner).color+'" data-act="select-city" data-value="'+c.id+'" aria-label="'+c.name+' '+G.faction(c.owner).name+'"><i class="pin-fort"></i><span class="pin-name">'+c.name+' <span class="pin-count">'+cityCount(c)+'</span>'+(G.cityRisk(s,c)?'<span class="pin-warning">'+(G.cityRisk(s,c)==='raid'?'⚠':G.cityRisk(s,c)==='empty'?'!':'△')+'</span>':'')+'</span></button>').join('');
- let actions=s.defenseQueue?.length?button('⚠ 침공 방어전','defense','','danger full'):'';
+ let actions='';
  if(own){actions+=button('성 경영','manage',sel.id,'primary')+button('⚔ 사냥','hunt',sel.id,'primary',blocked)+button('⚔ 성 공략','siege-from',sel.id,'danger',blocked)+button('부대 이동','transfer',sel.id,'',blocked)+button('객잔·약방','rest',sel.id)+button('재야 등용','manage-recruit',sel.id);}
  else{actions+=button('⚔ 성 공략','siege',sel.id,'danger',blocked)+button('정찰·등용','mission',sel.id,'primary');if(sel.owner!=='neutral')actions+=button('외교','open-dip',sel.owner);}
- let raid=Object.entries(s.raids||{}).filter(([,v])=>v.to===sel.id).map(([id])=>G.faction(id).name).join(', ');
+ const alert=mapAlert(sel),note=own?'행동 가능 '+ready+'명 · 배정 병력 '+fmt(G.assignedTroops(s,sel.id))+'명':'';
+ const pendingDefense=s.defenseQueue?.[0];
+ const alertSlot=pendingDefense?button('⚠ 방어전','defense','','dock-alert alert-raid',false,(G.city(s,pendingDefense.to)?.name||'아군 성')+' · 침공 방어전'):alert?button(alert.label,'map-alert',sel.id,'dock-alert alert-'+alert.kind,false,alert.message):own?'<span class="dock-alert alert-clear">경보 없음</span>':'<span class="dock-alert alert-clear" aria-hidden="true"></span>';
  let state=s.unification&&G.owned(s).length===s.cities.length?button('천하통일','ending','','small ending-tag'):s.status==='lost'?'<span class="tag bad">멸망</span>':'';
  let options=s.cities.map(c=>'<option value="'+c.id+'" '+(sel.id===c.id?'selected':'')+'>'+c.name+' · '+G.faction(c.owner).name+'</option>').join('');
  let legend=D.factions.map(fa=>'<span><i class="dot" style="background:'+fa.color+'"></i>'+fa.name.split(' · ')[0]+'</span>').join('');
- A.innerHTML='<div class="world-layout"><section class="panel world-board"><div class="game-bar"><b>천하 지도</b><span>선택 성 '+esc(sel.name)+' · '+G.owned(s).length+'/'+s.cities.length+'성</span>'+button('전체 현황','city-overview','','small')+'</div><div class="map-scroll"><div class="map-stage"><canvas id="worldCanvas" aria-label="천하 지도"></canvas>'+pins+'</div></div><div class="world-legend">'+legend+'<span class="risk-key">⚠ 침공 · ! 무인 · △ 취약</span></div></section><aside class="command-dock panel"><div class="dock-city"><div class="split"><h2><i class="dot" style="background:'+f.color+'"></i>'+esc(sel.name)+'</h2>'+state+'<span class="tag '+(own?'ok':'')+'">'+relText(sel.owner)+'</span></div>'+(raid?'<div class="raid-alert">⚠ 다음 달 침공 경보 · '+esc(raid)+'</div>':'')+(!raid&&own&&G.cityRisk(s,sel)?'<div class="risk-alert">'+(G.cityRisk(s,sel)==='raid'?'⚠ 침공 중':G.cityRisk(s,sel)==='empty'?'! 주둔 장수 없음':'△ 국경 방어 취약')+'</div>':'')+'<select id="mapCitySelect" aria-label="도시 선택">'+options+'</select><div class="dock-stats"><span>장수 <b>'+cityCount(sel)+'</b></span><span>재야 <b>'+(intel?intel.free.length:'?')+'</b></span><span>병력 <b>'+(intel?fmt(intel.garrison):'?')+'</b></span></div><div class="subtle">'+(intel?'훈련 '+(intel.training??'?')+' · 성벽 '+intel.wall:'미정찰')+'</div></div><div class="dock-actions">'+actions+'</div><div class="dock-links">'+button('성 정보','city-detail',sel.id)+button('장수 명단','city-roster',sel.id)+button('원정 명령','mission',sel.id)+button('포로 '+G.prisoners(s).length,'prisoner-list')+'</div>'+(own?'<div class="subtle dock-note">행동 가능 '+ready+'명 · 배정 병력 '+fmt(G.assignedTroops(s,sel.id))+'명</div>':'')+'</aside></div>';
+ A.innerHTML='<div class="world-layout"><section class="panel world-board"><div class="game-bar"><b>천하 지도</b><span>선택 성 '+esc(sel.name)+' · '+G.owned(s).length+'/'+s.cities.length+'성</span>'+button('전체 현황','city-overview','','small')+'</div><div class="map-scroll"><div class="map-stage"><canvas id="worldCanvas" aria-label="천하 지도"></canvas>'+pins+'</div></div><div class="world-legend">'+legend+'<span class="risk-key">⚠ 침공 · ! 무인 · △ 취약</span></div></section><aside class="command-dock panel"><div class="dock-city"><div class="split"><h2><i class="dot" style="background:'+f.color+'"></i>'+esc(sel.name)+'</h2>'+state+'<span class="tag '+(own?'ok':'')+'">'+relText(sel.owner)+'</span></div>'+'<select id="mapCitySelect" aria-label="도시 선택">'+options+'</select><div class="dock-stats"><span>장수 <b>'+cityCount(sel)+'</b></span><span>재야 <b>'+(intel?intel.free.length:'?')+'</b></span><span>병력 <b>'+(intel?fmt(intel.garrison):'?')+'</b></span></div><div class="subtle">'+(intel?'훈련 '+(intel.training??'?')+' · 성벽 '+intel.wall:'미정찰')+'</div></div><div class="dock-actions '+(own?'own-actions':'foreign-actions')+'">'+actions+'</div><div class="dock-links">'+button('성 정보','city-detail',sel.id)+button('장수 명단','city-roster',sel.id)+button('원정 명령','mission',sel.id)+button('포로 '+G.prisoners(s).length,'prisoner-list')+'</div>'+'<div class="subtle dock-note"><span class="dock-note-copy" title="'+esc(note)+'">'+esc(note)+'</span>'+alertSlot+'</div>'+'</aside></div>';
  WorldMap.render(s,sel.id);
 }
 const buildNames={farm:['농지','식량 생산','▦'],trade:['시장','금화 생산','▤'],wall:['성벽','수비 방어력','▧'],barracks:['병영','징병·훈련 효율','⚑']};
@@ -332,6 +351,7 @@ function handle(act,v){if(locked&&!['help','settings','save','close','export','m
  case 'menu':showMenu();break;
  case 'fullscreen':setFullscreen();break;
  case 'city-detail':showCityDetail(v);break;
+ case 'map-alert':showMapAlert(v);break;
  case 'city-roster':showCityRoster(v);break;
  case 'prisoner-list':showModal('포로 현황',prisonersHtml());break;
  case 'manage-recruit':closeModal();chosenCity=v;cityView='recruit';tab='city';render();break;
