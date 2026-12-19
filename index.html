@@ -28,7 +28,7 @@
 (() => {
  'use strict';
  const BUILD='031'; // compatible game-data format
- const ASSET_VERSION='050';
+ const ASSET_VERSION='052';
  // ASSET_MANIFEST_BEGIN
  const assets = [
   {
@@ -45,7 +45,7 @@
   },
   {
     "path": "js/game.js",
-    "sha256": "sha256-ruEZhQACh+vAWKMzFjmlXoNfQD2NYbsCFp1y4W9aP3A="
+    "sha256": "sha256-vpaRuImYHnyFxaI92OqcXnAwO2LUICJcXDjBuUMnbMI="
   },
   {
     "path": "js/map.js",
@@ -70,7 +70,7 @@
   app.removeAttribute('aria-busy');app.textContent='';
   const block=document.createElement('div');block.className='boot-status error';block.setAttribute('role','alert');
   const heading=document.createElement('b');heading.textContent='게임 파일 버전 불일치 또는 다운로드 실패';
-  const msg=document.createElement('div');msg.textContent=path+' · 050 설치 파일과 일치하지 않습니다. 제목 옆 휴지통을 눌러 다시 확인하세요. 계속되면 최신 파일을 GitHub에 덮어쓰세요. 기존 저장은 삭제되지 않습니다.';
+  const msg=document.createElement('div');msg.textContent=path+' · 052 설치 파일과 일치하지 않습니다. 제목 옆 휴지통을 눌러 다시 확인하세요. 계속되면 최신 파일을 GitHub에 덮어쓰세요. 기존 저장은 삭제되지 않습니다.';
   block.append(heading,msg);app.append(block);
  };
  const load=entry=>new Promise((resolve,reject)=>{
