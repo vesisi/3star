@@ -26,6 +26,20 @@ const server=http.createServer((req,res)=>{
   const state=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
   const write=async s=>{await page.evaluate(([k,s])=>localStorage.setItem(k,JSON.stringify(s)),[key,s]);await page.reload();};
   const click=async(act,v)=>page.locator('[data-act="'+act+'"]'+(v!==undefined?'[data-value="'+v+'"]':'')).first().click();
+  // Select through the actual game-themed trigger (the original select is hidden but keeps its value).
+  const selectGame=async(selector,value)=>{
+   const native=page.locator(selector).first();
+   const index=await native.evaluate((el,v)=>Array.from(el.options).findIndex(o=>o.value===v),value);
+   assert(index>=0,'option missing: '+value);
+   assert(await native.isHidden(),'native select must not be shown');
+   await native.locator('xpath=following-sibling::button[1]').click();
+   const picker=page.locator('#gameSelectPicker');
+   await picker.waitFor({state:'visible'});
+   await picker.locator('[data-option-index="'+index+'"]').click();
+   await picker.waitFor({state:'hidden'});
+   assert.equal(await page.locator(selector).first().inputValue(),value);
+  };
+
   await page.goto(url);await click('start');
   for(const viewport of [{width:390,height:720},{width:800,height:360},{width:1280,height:900}]){
    await page.setViewportSize(viewport);
@@ -42,16 +56,27 @@ const server=http.createServer((req,res)=>{
   assert(Math.abs(before.canvas.width-before.scroll.width)<=1,'portrait horizontal map gap');
   const commandWidths=await page.locator('.dock-actions button').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().width));
   assert.equal(commandWidths.length,6);assert(Math.max(...commandWidths)-Math.min(...commandWidths)<=1);
-  await click('select-city','jiangzhou');
+  await page.locator('[data-select-id=mapCitySelect]').click();
+  assert.equal(await page.locator('#gameSelectPicker [role=option]').count(),21);
+  const pickerBox=await page.locator('#gameSelectPicker').boundingBox();
+  assert(pickerBox.x>=0&&pickerBox.y>=0&&pickerBox.x+pickerBox.width<=390&&pickerBox.y+pickerBox.height<=720);
+  assert(pickerBox.height<=302);
+  await page.keyboard.press('Escape');assert(await page.locator('#gameSelectPicker').isHidden());
+  await selectGame('#mapCitySelect','jiangzhou');
   const after=await panelSize();assert(Math.abs(after.dock.height-before.dock.height)<=1,'warning changes dock height');assert(Math.abs(after.canvas.height-before.canvas.height)<=1,'warning changes map height');
-  await click('map-alert','jiangzhou');assert.match(await page.locator('#modalBody').innerText(),/주둔 장수 없음/);await click('close');await click('select-city','chengdu');
+  await click('map-alert','jiangzhou');assert.match(await page.locator('#modalBody').innerText(),/주둔 장수 없음/);await click('close');await selectGame('#mapCitySelect','chengdu');
   await click('menu');await click('help');
   assert.equal(await page.locator('.help-class').count(),9);
   assert.match(await page.locator('#modalBody').innerText(),/적군 턴을 자동 진행/);
   assert.match(await page.locator('#modalBody').innerText(),/궁병/);
   await page.getByRole('button',{name:'알겠습니다'}).click();
   for(const icon of ['favicon.ico','favicon.png','apple-touch-icon.png'])assert.equal((await page.request.get(url+'/'+icon)).status(),200);
-  await click('hunt');await click('dispatch-all');await click('dispatch-execute');
+  await click('hunt');
+  await page.locator('[data-select-id=dispatchDifficulty]').click();
+  await page.keyboard.press('Escape');
+  assert(await page.locator('#modal').isVisible(),'Escape must close only the picker');
+  await selectGame('#dispatchDifficulty','2');await selectGame('#dispatchDifficulty','1');
+  await click('dispatch-all');await click('dispatch-execute');
   for(const viewport of [{width:390,height:720},{width:800,height:360},{width:1280,height:900}]){
    await page.setViewportSize(viewport);
    const board=await page.locator('#battleCanvas').boundingBox(),wait=await page.locator('[data-act=wait]').boundingBox();
@@ -90,7 +115,7 @@ const server=http.createServer((req,res)=>{
   assert(await page.locator('[data-act="hunt"]').isDisabled());
   await click('hunt');assert.match(await page.locator('#modalBody').innerText(),/활동 0\/1/);await click('close');
   await click('manage-recruit','chengdu');
-  await page.locator('[data-actor-city="chengdu"]').selectOption('mifang');
+  await selectGame('select[data-actor-city="chengdu"]','mifang');
   assert.match(await page.locator('[data-act="recruit"][data-value="r018_020"]').innerText(),/%/);
   await click('recruit','r018_020');
   assert.match(await page.locator('#modalBody').innerText(),/등용 성공률/);
