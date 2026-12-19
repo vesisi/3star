@@ -921,3 +921,45 @@ dialog .ending-actions button{min-height:26px;padding:3px 5px;font-size:11px}
 }
 .wide-battle .battle-controls,.wide-battle .battle-actions{display:flex;flex-wrap:wrap;align-items:center}
 .wide-battle .battle-controls button,.wide-battle .battle-actions button{flex:0 1 auto;max-width:100%;padding:2px 6px}
+
+/* 049: fill the portrait map, stretch command buttons in their existing rows,
+   and place the warning in a fixed-height part of the city status line. */
+.command-dock .dock-actions,.command-dock .dock-links{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;
+ align-items:stretch;align-content:start
+}
+.command-dock .dock-actions button,.command-dock .dock-links button{
+ width:100%;min-width:0;max-width:100%;padding:2px 3px;white-space:normal;overflow-wrap:anywhere
+}
+.command-dock .dock-actions button.full{grid-column:1/-1}
+.command-dock .dock-note{
+ display:grid;grid-template-columns:minmax(0,1fr) 76px;
+ align-items:center;gap:3px;box-sizing:border-box;height:24px;min-height:24px;flex:none;padding:0 2px;
+ position:sticky;bottom:0;z-index:1;background:#17262d
+}
+.dock-note-copy{
+ min-width:0;overflow:hidden;overflow-wrap:anywhere;line-height:1.15;
+ display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical
+}
+.command-dock .dock-alert{
+ width:76px;max-width:100%;height:24px;min-height:24px;box-sizing:border-box;
+ display:flex;align-items:center;justify-content:center;white-space:nowrap;
+ border-radius:4px;font-size:10px;line-height:1.1;font-weight:700;padding:2px 3px
+}
+.command-dock .alert-clear{color:var(--muted);font-weight:400}
+.command-dock .alert-raid{color:#ffd2ab;background:#6d3b2e;border:1px solid #a46d52}
+.command-dock .alert-empty,.command-dock .alert-weak{color:#f8d69e;background:#4a3628;border:1px solid #8c6743}
+@media(orientation:portrait) and (max-width:700px){
+ /* Map canvas and percentage-positioned city markers share the exact same rectangle. */
+ .world-board .map-stage{width:100%;height:100%;max-width:100%;max-height:100%;flex:0 0 100%}
+ .command-dock .dock-actions.own-actions{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .command-dock .dock-actions.foreign-actions{display:flex;flex-wrap:wrap;gap:3px}
+ .command-dock .dock-actions.foreign-actions button{width:auto;flex:1 1 0}
+ .command-dock .dock-actions.foreign-actions button.full{flex:1 1 100%}
+ .command-dock .dock-links{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .command-dock .dock-actions button,.command-dock .dock-links button{min-height:24px;padding:2px 2px;font-size:10px}
+ .command-dock .dock-note-copy{display:block;white-space:nowrap;text-overflow:ellipsis}
+}
+@media(orientation:portrait) and (max-width:350px){
+ .command-dock .dock-actions.own-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
