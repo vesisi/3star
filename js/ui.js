@@ -444,5 +444,151 @@ function handle(act,v){if(locked&&!['help','settings','save','close','export','m
  $('importFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{if(f.size>3000000)throw Error('백업 파일이 너무 큽니다.');let data=JSON.parse(await f.text());if(!G.validSave(data))throw Error('이 게임의 올바른 백업 파일이 아닙니다.');confirm('저장 데이터 불러오기','현재 진행을 불러온 저장 데이터로 교체하시겠습니까?',()=>{s=G.normalizeSave(data);for(const k of Object.keys(actorByCity))delete actorByCity[k];boot=false;chosenCity=lastOwnCity=s.location;chosenHero=G.localHeroes(s)[0]?.id;battleSel=null;skillPreview=null;heroFilter='all';heroReadyOnly=false;locked=false;save();render();resumeBattle();toast('백업을 불러왔습니다.');},'불러오기');}catch(err){toast(err.message,true);}});
  M.addEventListener('cancel',e=>{if(boot||endingOpen)e.preventDefault();else {dispatchDraft=null;transferDraft=null;confirmFn=null;}});
  render();if(boot)showStart();else{save();resumeBattle();}
+// 050: native selects remain the source of values and existing change events.
+// A compact, accessible game-themed picker replaces Android's system chooser.
+function installGameSelects(){
+ if(typeof MutationObserver!=='function'||!document.body||!document.createElement)return;
+ const picker=document.createElement('dialog');
+ if(typeof picker.showModal!=='function')return; // Keep normal native controls on older browsers.
+ picker.id='gameSelectPicker';picker.className='game-select-picker';
+ const list=document.createElement('div');list.className='game-select-options';list.setAttribute('role','listbox');
+ picker.append(list);document.body.append(picker);
+ const proxies=new WeakMap();let current=null;
+ const equipLabels={weapon:'무기',armor:'갑옷',horse:'명마',relic:'보물'};
+ function labelFor(select){
+  if(select.dataset.equip)return equipLabels[select.dataset.equip]||'장비 장착';
+  if(select.id==='classSelect')return '병종 전직';
+  return select.getAttribute('aria-label')||Array.from(select.closest('label')?.childNodes||[]).filter(n=>n.nodeType===3).map(n=>n.textContent.trim()).filter(Boolean).join(' ')||'항목 선택';
+ }
+ const optionText=o=>o?.label||o?.textContent?.trim()||'선택';
+ const optionDisabled=o=>o.disabled||(o.parentElement?.tagName==='OPTGROUP'&&o.parentElement.disabled);
+ function refresh(select){
+  const proxy=proxies.get(select);if(!proxy)return;
+  const chosen=select.options[select.selectedIndex],value=optionText(chosen),label=labelFor(select);
+  if(proxy.value.textContent!==value)proxy.value.textContent=value;
+  if(proxy.button.disabled!==select.disabled)proxy.button.disabled=select.disabled;
+  proxy.button.setAttribute('aria-label',label+': '+value);proxy.button.title=value;
+ }
+ function dismiss(restore=true){
+  const previous=current;current=null;
+  if(previous)previous.button.setAttribute('aria-expanded','false');
+  if(picker.open)picker.close();
+  if(restore&&previous?.button.isConnected&&!previous.button.disabled)previous.button.focus({preventScroll:true});
+ }
+ function sync(){
+  if(current&&!current.select.isConnected)dismiss(false);
+  for(const select of document.querySelectorAll('#app select,#modalBody select')){
+   if(select.dataset.nativeSelect==='true')continue;
+   if(proxies.has(select)){refresh(select);continue;}
+   const trigger=document.createElement('button'),value=document.createElement('span');
+   trigger.type='button';trigger.className='game-select';
+   trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-expanded','false');trigger.setAttribute('aria-controls',picker.id);
+   if(select.id)trigger.dataset.selectId=select.id;
+   if(select.dataset.actorCity)trigger.dataset.selectActor=select.dataset.actorCity;
+   if(select.dataset.equip)trigger.dataset.selectEquip=select.dataset.equip;
+   value.className='game-select-value';trigger.append(value);
+   proxies.set(select,{button:trigger,value});refresh(select);
+   trigger.addEventListener('click',()=>open(select,trigger));
+   select.addEventListener('change',()=>refresh(select));
+   // Preserve ids, option lists, disabled state, and the existing delegated change handler.
+   select.after(trigger);select.hidden=true;select.tabIndex=-1;select.setAttribute('aria-hidden','true');
+  }
+ }
+ function place(){
+  if(!current||!picker.open)return;
+  const v=window.visualViewport,top=v?.offsetTop||0,left=v?.offsetLeft||0;
+  const w=v?.width||document.documentElement.clientWidth,h=v?.height||document.documentElement.clientHeight;
+  const margin=6,gap=3,r=current.button.getBoundingClientRect();
+  const target=Math.min(Math.max(1,w-2*margin),Math.max(r.width,current.long?280:160));
+  picker.style.width=target+'px';
+  const x=Math.max(left+margin,Math.min(r.left,left+w-margin-target));
+  const below=Math.max(0,top+h-margin-r.bottom-gap),above=Math.max(0,r.top-top-margin-gap);
+  const need=Math.min(300,Math.max(28,list.scrollHeight||current.count*28));
+  const down=below>=need||below>=above;
+  const best=down?below:above;
+  const centered=best<64;
+  const limit=Math.max(1,Math.min(300,h-2*margin,centered?h-2*margin:best));
+  list.style.maxHeight=Math.max(1,limit-2)+'px';
+  const height=picker.getBoundingClientRect().height;
+  const y=centered?top+Math.max(margin,(h-height)/2):down?r.bottom+gap:r.top-gap-height;
+  picker.style.left=x+'px';picker.style.top=Math.max(top+margin,Math.min(y,top+h-margin-height))+'px';
+ }
+ function matchingSelect(previous){
+  if(previous.select.isConnected)return previous.select;
+  const scope=previous.scope;
+  return Array.from(scope.querySelectorAll('select')).find(s=>previous.select.id?s.id===previous.select.id:previous.select.dataset.equip?s.dataset.equip===previous.select.dataset.equip:previous.select.dataset.actorCity?s.dataset.actorCity===previous.select.dataset.actorCity:false);
+ }
+ function choose(index){
+  const previous=current;if(!previous)return;
+  const select=previous.select,option=select.options[index];
+  if(!select.isConnected||select.disabled||!option||optionDisabled(option))return;
+  const changed=select.selectedIndex!==index;
+  dismiss(true);
+  if(changed){
+   select.selectedIndex=index;refresh(select);
+   // Existing equipment, city, officer, filter, and difficulty handlers keep their original behavior.
+   select.dispatchEvent(new Event('change',{bubbles:true}));
+   sync();
+   const replacement=matchingSelect(previous),trigger=replacement&&proxies.get(replacement)?.button;
+   if(trigger?.isConnected&&!trigger.disabled&&(!previous.scope.closest('dialog')||previous.scope.closest('dialog').open))trigger.focus({preventScroll:true});
+  }
+ }
+ function open(select,trigger){
+  if(select.disabled||!select.isConnected)return;
+  if(current)dismiss(false);
+  const entries=Array.from(select.options).map((o,index)=>({o,index})).filter(({o})=>!o.hidden);
+  if(!entries.length)return;
+  current={select,button:trigger,scope:select.closest('#modalBody')||A,count:entries.length,long:entries.some(({o})=>optionText(o).length>21)};
+  const label=labelFor(select);picker.setAttribute('aria-label',label);list.setAttribute('aria-label',label);
+  list.replaceChildren();
+  for(const {o,index} of entries){
+   const row=document.createElement('button'),text=document.createElement('span'),check=document.createElement('span');
+   const selected=index===select.selectedIndex;
+   row.type='button';row.className='game-select-option'+(selected?' is-selected':'');row.disabled=optionDisabled(o);
+   row.setAttribute('role','option');row.setAttribute('aria-selected',String(selected));row.dataset.optionIndex=String(index);
+   text.textContent=optionText(o);text.className='game-option-text';check.className='game-option-check';check.textContent=selected?'✓':'';check.setAttribute('aria-hidden','true');
+   row.append(text,check);row.addEventListener('click',()=>choose(index));list.append(row);
+  }
+  trigger.setAttribute('aria-expanded','true');
+  picker.style.visibility='hidden';
+  try{picker.showModal();}
+  catch(err){
+   // Rare unsupported top-layer configuration: expose the original control, never trap the user.
+   dismiss(false);select.dataset.nativeSelect='true';select.hidden=false;select.removeAttribute('tabindex');select.removeAttribute('aria-hidden');trigger.remove();proxies.delete(select);return;
+  }
+  place();picker.style.visibility='visible';
+  const chosen=list.querySelector('.is-selected:not(:disabled)')||list.querySelector('button:not(:disabled)');
+  if(chosen){chosen.focus({preventScroll:true});chosen.scrollIntoView({block:'nearest'});}
+  else picker.focus({preventScroll:true});
+ }
+ picker.addEventListener('cancel',e=>{e.preventDefault();dismiss(true);});
+ picker.addEventListener('close',()=>{if(current&&!picker.open)dismiss(true);});
+ picker.addEventListener('click',e=>{
+  if(e.target!==picker)return;
+  const r=picker.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dismiss(true);
+ });
+ picker.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();dismiss(true);return;}
+  const rows=Array.from(list.querySelectorAll('button:not(:disabled)'));if(!rows.length)return;
+  const i=rows.indexOf(document.activeElement);let j;
+  if(e.key==='ArrowDown')j=Math.min(rows.length-1,i+1);
+  else if(e.key==='ArrowUp')j=Math.max(0,i-1);
+  else if(e.key==='Home')j=0;
+  else if(e.key==='End')j=rows.length-1;
+  else if(e.key==='Tab'){j=(i+(e.shiftKey?-1:1)+rows.length)%rows.length;}
+  else return;
+  e.preventDefault();rows[j].focus({preventScroll:true});rows[j].scrollIntoView({block:'nearest'});
+ });
+ window.addEventListener('resize',place);
+ window.visualViewport?.addEventListener('resize',place);
+ window.visualViewport?.addEventListener('scroll',place);
+ const observer=new MutationObserver(records=>{
+  if(records.some(r=>r.type==='childList'||r.target.tagName==='SELECT'||r.target.tagName==='OPTION'))sync();
+ });
+ for(const root of [A,MB])observer.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled','selected','label']});
+ sync();
+}
+
+ installGameSelects();
  window.GameUIBuild='031';
 })();
