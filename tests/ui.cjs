@@ -13,7 +13,7 @@ function boot(seed,roll){
  const context={document,localStorage:{getItem:()=>stored,setItem:(k,v)=>{assert.equal(k,key);stored=v;}},console,setTimeout:(f,ms)=>setTimeout(f,1),clearTimeout,WorldMap:{render(){}},Tactics:{mount(el,b,sel,mode,fn){hit=fn;},update(){},play(){},stop(){}}};
  if(roll)context.Math=Object.assign(Object.create(Math),{random:roll});context.window=context;vm.createContext(context);
  for(let name of ['sprites','data','game','ui'])vm.runInContext(fs.readFileSync(path.join(root,name+'.js'),'utf8'),context,{filename:name+'.js'});
- return {G:context.Game,D:context.DB,missionChange(value){events.change({target:{id:'missionActor',dataset:{},value}});},change(city,value){events.change({target:{id:'',dataset:{actorCity:city},value}});},click(act,value=''){events.click({target:{closest:()=>({dataset:{act,value},disabled:false})}});},hit:(x,y)=>hit(x,y),node:element,state:()=>JSON.parse(stored),modal:()=>element('modalBody').innerHTML};
+ return {G:context.Game,D:context.DB,missionChange(value){events.change({target:{id:'missionActor',dataset:{},value}});},change(city,value){events.change({target:{id:'',dataset:{actorCity:city},value}});},click(act,value=''){events.click({target:{closest:()=>({dataset:{act,value},disabled:false})}});},tab(name){events.click({target:{closest:()=>({dataset:{tab:name},disabled:false})}});},hit:(x,y)=>hit(x,y),node:element,state:()=>JSON.parse(stored),modal:()=>element('modalBody').innerHTML};
 }
 async function until(test){for(let i=0;i<250;i++){if(test())return;await new Promise(r=>setTimeout(r,5));}throw Error('Timed out waiting for UI transition');}
 (async()=>{
@@ -54,8 +54,22 @@ async function until(test){for(let i=0;i<250;i++){if(test())return;await new Pro
  await until(()=>h.state().battle===null);
  assert.match(h.modal(),/출전 장수는 이번 달 행동 완료/);
  assert.equal(h.state().hunts,1);h.click('close');h.click('hunt');h.click('dispatch-execute');assert.equal(h.state().battle,null);
- assert.match(h.modal(),/행동력 0\/1/);
+ assert.match(h.modal(),/활동 0\/1/);
  let spare=h.G.readyHeroes(h.state())[0];assert(spare);h.click('dispatch-toggle',spare.id);h.click('dispatch-execute');assert.equal(h.state().battle.units.filter(u=>u.side==='ally').length,1);
+ // 047: display labels are consistent, including legacy chronicle entries.
+ const labels=boot();labels.click('start');
+ assert.match(labels.node('resourceBar').innerHTML,/<small>금화<\/small>/);
+ assert.match(labels.node('resourceBar').innerHTML,/<small>식량<\/small>/);
+ labels.tab('city');assert.match(labels.node('app').innerHTML,/식량 생산/);assert.match(labels.node('app').innerHTML,/농지/);assert.match(labels.node('app').innerHTML,/<small>민심<\/small>/);
+ assert.match(labels.node('app').innerHTML,/금화 [0-9,]+ · 식량 [0-9,]+/);
+ assert.match(labels.node('app').innerHTML,/활동 1 소모/);
+ labels.tab('heroes');assert.match(labels.node('app').innerHTML,/<small>활동<\/small>/);assert.doesNotMatch(labels.node('app').innerHTML,/충성도|훈련도|농경지|민충성/);
+ labels.click('finance');assert.match(labels.modal(),/금화/);assert.match(labels.modal(),/식량/);
+ labels.click('close');labels.click('help');assert.doesNotMatch(labels.modal(),/군량|행동력|[0-9]+금(?!화)|민충성|농경지|충성도|훈련도/);
+ const legacy=labels.state();legacy.log.unshift({turn:legacy.turn,msg:'군량 +40 · 몸값 300금 · 행동력 1 · 민충성 · 농경지 · 충성도가 상승 · 훈련도 +5'});
+ const restored=boot(legacy);restored.tab('log');
+ assert.match(restored.node('app').innerHTML,/식량 \+40 · 몸값 금화 300 · 활동 1 · 민심 · 농지 · 충성이 상승 · 훈련 \+5/);
+ assert.equal(restored.state().log[0].msg,'군량 +40 · 몸값 300금 · 행동력 1 · 민충성 · 농경지 · 충성도가 상승 · 훈련도 +5');
  // Fresh game: select an explicit recruiter before attempting an offer.
  let city=boot();city.click('start');const recruitGold=city.state().gold;assert.equal((city.node('resourceBar').innerHTML.match(/class="resource"/g)||[]).length,2);assert.doesNotMatch(city.node('resourceBar').innerHTML,/목재|title="철"/);city.click('finance');assert.doesNotMatch(city.modal(),/목재|>철</);city.click('close');city.click('manage-recruit','chengdu');city.click('recruit','r018_020');assert.match(city.node('toast').textContent,/담당 장수/);
  city.change('chengdu','liubei');city.click('recruit','r018_020');assert.match(city.modal(),/유비.*매력 95.*허유/);city.click('confirm');
@@ -76,12 +90,12 @@ async function until(test){for(let i=0;i<250;i++){if(test())return;await new Pro
  // A separate mission can capture the chosen officer and expose the ransom button.
  let cap=boot(null,()=>0);cap.click('start');cap.click('mission','hanzhong');cap.missionChange('liubei');cap.click('mission-attempt','scout|hanzhong');cap.click('confirm');
  assert.match(cap.modal(),/관문에 잡힘/);assert.equal(cap.state().heroes.find(h=>h.id==='liubei').capturedBy,'neutral');
- cap.click('inspect-city','chengdu');cap.click('prisoner-list');assert.match(cap.modal(),/구출 300/);
+ cap.click('inspect-city','chengdu');cap.click('prisoner-list');assert.match(cap.modal(),/구출 금화 300/);
  cap.click('ransom','liubei');cap.click('confirm');assert.equal(cap.state().heroes.find(h=>h.id==='liubei').capturedBy,null);
  // 006: enter an allocation and train with a specifically chosen available officer.
  const military=boot();military.click('start');military.click('manage','chengdu');military.click('city-view','army');
  assert.match(military.node('app').innerHTML,/병력 모집 · 군사 훈련/);
- assert.match(military.node('app').innerHTML,/군사 훈련도/);
+ assert.match(military.node('app').innerHTML,/군사 훈련/);
  assert.match(military.node('app').innerHTML,/175명/);
  const cityBefore=military.state().cities.find(c=>c.id==='chengdu');
  military.node('troops-liubei').value='35';military.click('allocate','liubei');

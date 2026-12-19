@@ -77,7 +77,7 @@ const server=http.createServer((req,res)=>{
   assert.equal((await state()).hunts,1);
   await page.getByRole('button',{name:'천하 지도로'}).click();
   assert(await page.locator('[data-act="hunt"]').isDisabled());
-  await click('hunt');assert.match(await page.locator('#modalBody').innerText(),/행동력 0\/1/);await click('close');
+  await click('hunt');assert.match(await page.locator('#modalBody').innerText(),/활동 0\/1/);await click('close');
   await click('manage-recruit','chengdu');
   await page.locator('[data-actor-city="chengdu"]').selectOption('mifang');
   assert.match(await page.locator('[data-act="recruit"][data-value="r018_020"]').innerText(),/%/);
